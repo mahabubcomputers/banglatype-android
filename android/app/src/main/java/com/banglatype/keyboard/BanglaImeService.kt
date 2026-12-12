@@ -184,6 +184,7 @@ class BanglaImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        handler.removeCallbacksAndMessages(null)
         engine.reset()
         loadPaletteAndBackground()
         plain = isPlainField(info)
@@ -195,6 +196,7 @@ class BanglaImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        handler.removeCallbacksAndMessages(null)
         stopVoiceTyping()
         commitWord(learn = false)
         dict.save()
@@ -202,6 +204,7 @@ class BanglaImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         speechRecognizer?.destroy()
         dict.save()
         super.onDestroy()
@@ -220,6 +223,7 @@ class BanglaImeService : InputMethodService() {
         return false
     }
     private fun toggleVoiceTyping() {
+        handler.removeCallbacksAndMessages(null)
         if (isListening) {
             stopVoiceTyping()
             return
@@ -292,6 +296,7 @@ class BanglaImeService : InputMethodService() {
     }
 
     private fun onKeySpecTap(spec: KeySpec) {
+        handler.removeCallbacksAndMessages(null)
         val ic = currentInputConnection ?: return
         val outStr = if (shift) spec.shift else spec.normal
         if (shift && !caps) {
@@ -324,16 +329,19 @@ class BanglaImeService : InputMethodService() {
     }
 
     private fun onSymbol(s: String) {
+        handler.removeCallbacksAndMessages(null)
         commitWord()
         currentInputConnection?.commitText(s, 1)
     }
 
     private fun onSpace() {
+        handler.removeCallbacksAndMessages(null)
         commitWord()
         currentInputConnection?.commitText(" ", 1)
     }
 
     private fun onEnter() {
+        handler.removeCallbacksAndMessages(null)
         commitWord()
         if (!sendDefaultEditorAction(true)) sendKeyChar('\n')
     }
@@ -350,6 +358,7 @@ class BanglaImeService : InputMethodService() {
     }
 
     private fun onShift() {
+        handler.removeCallbacksAndMessages(null)
         val now = System.currentTimeMillis()
         when {
             caps -> { caps = false; shift = false }
@@ -361,6 +370,7 @@ class BanglaImeService : InputMethodService() {
     }
 
     private fun switchLayout() {
+        handler.removeCallbacksAndMessages(null)
         commitWord()
         currentLayoutId = LayoutManager.nextLayout(currentLayoutId)
         getSharedPreferences("banglatype", MODE_PRIVATE).edit().putString("active_layout", currentLayoutId).apply()
@@ -463,17 +473,15 @@ class BanglaImeService : InputMethodService() {
             simpleKey("🌐", 1.1f, special = true) { switchLayout() },
             simpleKey(",", 0.9f) { onSymbol(",") },
             space,
-            simpleKey(if (isBn) "।" else ".", 0.9f) { onSymbol(if (isBn) "।" else ".") },
-            simpleKey("😊", 1.0f, special = true) { onSymbol("😊") },
-            simpleKey("⏎", 1.3f, special = true) { onEnter() }
-        ))
-    }
-
-    private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        for (v in views) addView(v)
-    }
-
+simpleKey(if (isBn) "।" else ".", 0.9f) { onSymbol(if (isBn) "।" else ".") },
+simpleKey("😊", 1.0f, special = true) { onSymbol("😊") },
+simpleKey("⏎", 1.3f, special = true) { onEnter() }
+))
+}
+private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
+orientation = LinearLayout.HORIZONTAL
+for (v in views) addView(v)
+}
 private fun gap(weight: Float) = View(this).apply {
 layoutParams = LinearLayout.LayoutParams(0, dp(47), weight)
 }
@@ -532,25 +540,32 @@ onTap()
 }
 }
 private fun backspaceKey(weight: Float): TextView {
+var repeating = false
 val repeat = object : Runnable {
 override fun run() {
+if (repeating) {
 onBackspace()
-handler.postDelayed(this, 50)
+handler.postDelayed(this, 60)
+}
 }
 }
 return simpleKey("⌫", weight, special = true) {}.apply {
 setOnClickListener(null)
 setOnTouchListener { v, e ->
-when (e.action) {
+when (e.actionMasked) {
 MotionEvent.ACTION_DOWN -> {
+repeating = true
 v.isPressed = true
 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
 onBackspace()
-handler.postDelayed(repeat, 400)
+handler.removeCallbacks(repeat)
+handler.postDelayed(repeat, 450)
 }
-MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
+repeating = false
 v.isPressed = false
 handler.removeCallbacks(repeat)
+handler.removeCallbacksAndMessages(null)
 }
 }
 true
