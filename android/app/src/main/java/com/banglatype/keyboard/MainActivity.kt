@@ -1,10 +1,3 @@
-
----
-
-#### ৪. `android/app/src/main/java/com/banglatype/keyboard/MainActivity.kt`
-এই ফাইলটিতে **মাইক্রোফোন পারমিশন বাটন**, **গ্যালারি থেকে ছবি থিম সেট করার অপশন**, এবং **ইন-অ্যাপ কাস্টম লেআউট এডিটর** যুক্ত করা হয়েছে। পুরো ফাইলটি নিচের কোড দিয়ে প্রতিস্থাপন করুন:
-
-```kotlin
 package com.banglatype.keyboard
 
 import android.Manifest
@@ -77,14 +70,12 @@ class MainActivity : Activity() {
         status = titleText("", 15f)
         box.addView(status)
 
-        // Step 1 & 2: Setup
         box.addView(titleText("১. কিবোর্ড চালু ও নির্বাচন করুন"))
         box.addView(actionBtn("সেটিংস থেকে চালু করুন") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) })
         box.addView(actionBtn("কিবোর্ড হিসেবে বেছে নিন") {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
 
-        // Voice Permission
         box.addView(titleText("২. ভয়েস টাইপিং অনুমতি"))
         box.addView(actionBtn("মাইক্রোফোন পারমিশন দিন (🎤)") {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -94,7 +85,6 @@ class MainActivity : Activity() {
             }
         })
 
-        // Test Box
         box.addView(titleText("৩. লিখে পরীক্ষা করুন"))
         box.addView(EditText(this).apply {
             hint = "এখানে ট্যাপ করে লিখে বা ভয়েস চেপে পরীক্ষা করুন..."
@@ -103,7 +93,6 @@ class MainActivity : Activity() {
         })
         box.addView(subText("কিবোর্ডের 🌐 বাটনে চাপলে পর্যায়ক্রমে জাতীয়, বিজয়, ফোনেটিক ও English লেআউট বদলাবে।"))
 
-        // Custom Layout Editor
         box.addView(titleText("৪. নিজের মতো লেআউট সাজান (Layout Editor)"))
         box.addView(subText("যেকোনো লেআউটের বাটনের অক্ষর পরিবর্তন বা রিসেট করুন:"))
         LayoutManager.ALL_IDS.forEach { layoutId ->
@@ -112,7 +101,6 @@ class MainActivity : Activity() {
             })
         }
 
-        // Themes & Custom Photo
         box.addView(titleText("৫. থিম ও কাস্টম ছবি ব্যাকগ্রাউন্ড"))
         val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -154,7 +142,6 @@ class MainActivity : Activity() {
         })
     }
 
-    // Custom Photo Picker Result
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == PICK_IMAGE_REQ && resultCode == RESULT_OK && data?.data != null) {
@@ -164,7 +151,6 @@ class MainActivity : Activity() {
                 val original = BitmapFactory.decodeStream(inputStream)
                 inputStream?.close()
                 if (original != null) {
-                    // Resize to keep keyboard fast and low memory
                     val scaled = Bitmap.createScaledBitmap(original, 720, 480, true)
                     val outFile = File(filesDir, "custom_bg.jpg")
                     FileOutputStream(outFile).use { out ->
@@ -181,7 +167,6 @@ class MainActivity : Activity() {
         }
     }
 
-    // In-App Layout Editor Dialog
     private fun openLayoutEditor(layoutId: String) {
         val rows = LayoutManager.getLayout(this, layoutId).map { r -> r.map { it.copy() } }
         val scroll = ScrollView(this)
@@ -232,3 +217,20 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "লেআউট সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("ডিফল্ট রিসেট") { _, _ ->
+                LayoutManager.resetLayout(this, layoutId)
+                Toast.makeText(this, "আগের ডিফল্ট লেআউটে ফিরে গেছে!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ids = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS) ?: ""
+        val on = ids.contains(packageName)
+        status.text = if (on) "✔ কিবোর্ড চালু আছে" else "⚠ কিবোর্ড এখনও চালু হয়নি"
+        status.setTextColor(Color.parseColor(if (on) "#006A4E" else "#B42318"))
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
+}
