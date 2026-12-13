@@ -26,13 +26,27 @@ import java.io.FileOutputStream
 
 class MainActivity : Activity() {
 
-    private lateinit var status: TextView
-    private lateinit var photoStatus: TextView
+    private var status: TextView? = null
+    private var photoStatus: TextView? = null
     private val PICK_IMAGE_REQ = 1001
     private val MIC_PERM_REQ = 1002
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            buildUi()
+        } catch (t: Throwable) {
+            val tv = TextView(this).apply {
+                text = "App Error:\n${t.message}\n\n${t.stackTraceToString()}"
+                textSize = 14f
+                setTextColor(Color.RED)
+                setPadding(30, 60, 30, 30)
+            }
+            setContentView(ScrollView(this).apply { addView(tv) })
+        }
+    }
+
+    private fun buildUi() {
         val pad = dp(18)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -67,11 +81,17 @@ class MainActivity : Activity() {
         box.addView(titleText("BanglaType Pro", 26f, Color.parseColor("#006A4E")))
         box.addView(subText("বিজয়, জাতীয় ২০১৮, ফোনেটিক, English ও ভয়েস কিবোর্ড"))
 
-        status = titleText("", 15f)
+        status = titleText("স্ট্যাটাস লোড হচ্ছে...", 15f)
         box.addView(status)
 
         box.addView(titleText("১. কিবোর্ড চালু ও নির্বাচন করুন"))
-        box.addView(actionBtn("সেটিংস থেকে চালু করুন") { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) })
+        box.addView(actionBtn("সেটিংস থেকে চালু করুন") {
+            try {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            } catch (e: Exception) {
+                Toast.makeText(this, "সেটিংস খোলা যায়নি", Toast.LENGTH_SHORT).show()
+            }
+        })
         box.addView(actionBtn("কিবোর্ড হিসেবে বেছে নিন") {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
@@ -91,10 +111,8 @@ class MainActivity : Activity() {
             minLines = 2
             gravity = Gravity.TOP
         })
-        box.addView(subText("কিবোর্ডের 🌐 বাটনে চাপলে পর্যায়ক্রমে জাতীয়, বিজয়, ফোনেটিক ও English লেআউট বদলাবে।"))
 
         box.addView(titleText("৪. নিজের মতো লেআউট সাজান (Layout Editor)"))
-        box.addView(subText("যেকোনো লেআউটের বাটনের অক্ষর পরিবর্তন বা রিসেট করুন:"))
         LayoutManager.ALL_IDS.forEach { layoutId ->
             box.addView(actionBtn("✏️  ${LayoutManager.label(layoutId)} লেআউট এডিট করুন") {
                 openLayoutEditor(layoutId)
@@ -109,7 +127,7 @@ class MainActivity : Activity() {
             val current = prefs.getString("theme", "dark") ?: "dark"
             themeButtons.forEach { (id, b) -> b.text = (if (id == current) "✔  " else "") + Themes.label(id) }
             val hasPhoto = File(filesDir, "custom_bg.jpg").exists()
-            photoStatus.text = if (current == "photo" && hasPhoto) "✔ কাস্টম ছবি থিম চালু আছে" else "গ্যালারি থেকে নিজের ছবি কিবোর্ডে সেট করুন"
+            photoStatus?.text = if (current == "photo" && hasPhoto) "✔ কাস্টম ছবি থিম চালু আছে" else "গ্যালারি থেকে নিজের ছবি কিবোর্ডে সেট করুন"
         }
 
         Themes.IDS.forEach { id ->
@@ -144,7 +162,6 @@ class MainActivity : Activity() {
             addView(box)
         }
         setContentView(scroll)
-
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -163,7 +180,7 @@ class MainActivity : Activity() {
                     }
                     getSharedPreferences("banglatype", Context.MODE_PRIVATE)
                         .edit().putString("theme", "photo").apply()
-                    photoStatus.text = "✔ কাস্টম ছবি সেভ হয়েছে! কিবোর্ড খুললেই দেখা যাবে।"
+                    photoStatus?.text = "✔ কাস্টম ছবি সেভ হয়েছে! কিবোর্ড খুললেই দেখা যাবে।"
                     Toast.makeText(this, "কিবোর্ডে ছবি যুক্ত হয়েছে!", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
@@ -231,10 +248,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        val ids = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS) ?: ""
-        val on = ids.contains(packageName)
-        status.text = if (on) "✔ কিবোর্ড চালু আছে" else "⚠ কিবোর্ড এখনও চালু হয়নি"
-        status.setTextColor(Color.parseColor(if (on) "#006A4E" else "#B42318"))
+        try {
+            val ids = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS) ?: ""
+            val on = ids.contains(packageName)
+            status?.text = if (on) "✔ কিবোর্ড চালু আছে" else "⚠ কিবোর্ড এখনও চালু হয়নি"
+            status?.setTextColor(Color.parseColor(if (on) "#006A4E" else "#B42318"))
+        } catch (e: Exception) {
+            status?.text = "সেটিংস থেকে কিবোর্ড চালু করুন"
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
