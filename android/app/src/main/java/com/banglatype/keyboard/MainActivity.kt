@@ -100,7 +100,6 @@ class MainActivity : Activity() {
                 openLayoutEditor(layoutId)
             })
         }
-
         box.addView(titleText("৫. থিম ও কাস্টম ছবি ব্যাকগ্রাউন্ড"))
         val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -128,18 +127,27 @@ class MainActivity : Activity() {
         photoStatus = subText("")
         box.addView(photoStatus)
         box.addView(actionBtn("🖼️  গ্যালারি থেকে ছবি বেছে নিন", "#1B1C1E", "#FFFFFF") {
-            val pick = Intent(Intent.ACTION_PICK).apply { type = "image/*" }
-            startActivityForResult(pick, PICK_IMAGE_REQ)
+            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(pick, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
         })
         refreshThemes()
 
         box.addView(titleText("ডেভেলপার"))
         box.addView(subText("Md. Mahabubur Rahman\nmahabubcomputers@gmail.com"))
 
-        setContentView(ScrollView(this).apply {
-            fitsSystemWindows = true
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.WHITE)
+            setOnApplyWindowInsetsListener { v, insets ->
+                @Suppress("DEPRECATION")
+                v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+                insets
+            }
             addView(box)
-        })
+        }
+        setContentView(scroll)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
