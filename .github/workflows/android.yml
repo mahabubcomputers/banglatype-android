@@ -15,8 +15,9 @@ jobs:
     - name: Fix XML Namespaces
       run: |
         python3 -c '
+        import glob
         url = "http://schemas." + "android.com" + "/apk/res/android"
-        for p in ["android/app/src/main/AndroidManifest.xml", "android/app/src/main/res/xml/method.xml"]:
+        for p in glob.glob("android/app/src/main/**/*.xml", recursive=True):
             s = open(p).read().replace("http://android.com", url)
             open(p, "w").write(s)
         '
