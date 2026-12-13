@@ -29,6 +29,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -40,7 +41,7 @@ class BanglaImeService : InputMethodService() {
     private lateinit var dict: Dictionary
     private val handler = Handler(Looper.getMainLooper())
 
-    private var currentLayoutId = LayoutManager.JATIYA
+    private var currentLayoutId = LayoutManager.BORNO
     private var plain = false
     private var shift = false
     private var caps = false
@@ -49,6 +50,7 @@ class BanglaImeService : InputMethodService() {
     private var isListening = false
 
     private var speechRecognizer: SpeechRecognizer? = null
+    private var keyPopup: PopupWindow? = null
 
     private var root: LinearLayout? = null
     private lateinit var keysBox: LinearLayout
@@ -71,7 +73,7 @@ class BanglaImeService : InputMethodService() {
 
     private fun loadPaletteAndBackground() {
         val prefs = getSharedPreferences("banglatype", MODE_PRIVATE)
-        currentLayoutId = prefs.getString("active_layout", LayoutManager.JATIYA) ?: LayoutManager.JATIYA
+        currentLayoutId = prefs.getString("active_layout", LayoutManager.BORNO) ?: LayoutManager.BORNO
         val id = prefs.getString("theme", "dark") ?: "dark"
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val p = Themes.palette(id, night)
@@ -185,6 +187,7 @@ class BanglaImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
         engine.reset()
         loadPaletteAndBackground()
         plain = isPlainField(info)
@@ -197,6 +200,7 @@ class BanglaImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
         stopVoiceTyping()
         commitWord(learn = false)
         dict.save()
@@ -205,6 +209,7 @@ class BanglaImeService : InputMethodService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
         speechRecognizer?.destroy()
         dict.save()
         super.onDestroy()
@@ -229,7 +234,7 @@ class BanglaImeService : InputMethodService() {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "ভয়েস টাইপিংয়ের জন্য BanglaType অ্যাপ থেকে মাইক্রোফোন অনুমতি দিন", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "ভয়েস টাইপিংয়ের জন্য মুক্ত বাংলা কিবোর্ড অ্যাপ থেকে মাইক্রোফোন অনুমতি দিন", Toast.LENGTH_LONG).show()
             val intent = Intent(this, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
             startActivity(intent)
             return
@@ -295,11 +300,12 @@ class BanglaImeService : InputMethodService() {
         }
     }
 
-    private fun onKeySpecTap(spec: KeySpec) {
+    private fun onKeySpecTap(spec: KeySpec, forceShift: Boolean = false) {
         handler.removeCallbacksAndMessages(null)
         val ic = currentInputConnection ?: return
-        val outStr = if (shift) spec.shift else spec.normal
-        if (shift && !caps) {
+        val useShift = shift || forceShift
+        val outStr = if (useShift) spec.shift else spec.normal
+        if (shift && !caps && !forceShift) {
             shift = false
             rebuild()
         }
@@ -410,7 +416,8 @@ class BanglaImeService : InputMethodService() {
         keysBox.addView(row(*rows[0].map { spec ->
             dualKey(
                 mainLabel = if (symbols) spec.shift else (if (shift) spec.shift else spec.normal),
-                hintLabel = if (symbols) "" else (if (shift) spec.normal else spec.shift)
+                hintLabel = if (symbols) "" else (if (shift) spec.normal else spec.shift),
+                onLongTap = { if (!symbols) onKeySpecTap(spec, forceShift = true) }
             ) {
                 if (symbols) onSymbol(spec.shift) else onKeySpecTap(spec)
             }
@@ -426,7 +433,8 @@ class BanglaImeService : InputMethodService() {
             keysBox.addView(row(*rows[1].map { spec ->
                 dualKey(
                     mainLabel = if (shift) spec.shift else spec.normal,
-                    hintLabel = if (shift) spec.normal else spec.shift
+                    hintLabel = if (shift) spec.normal else spec.shift,
+                    onLongTap = { onKeySpecTap(spec, forceShift = true) }
                 ) { onKeySpecTap(spec) }
             }.toTypedArray()))
 
@@ -435,7 +443,8 @@ class BanglaImeService : InputMethodService() {
                 rows[2].map { spec ->
                     dualKey(
                         mainLabel = if (shift) spec.shift else spec.normal,
-                        hintLabel = if (shift) spec.normal else spec.shift
+                        hintLabel = if (shift) spec.normal else spec.shift,
+                        onLongTap = { onKeySpecTap(spec, forceShift = true) }
                     ) { onKeySpecTap(spec) }
                 } +
                 listOf(gap(0.4f))
@@ -451,7 +460,8 @@ class BanglaImeService : InputMethodService() {
                 rows[3].map { spec ->
                     dualKey(
                         mainLabel = if (shift) spec.shift else spec.normal,
-                        hintLabel = if (shift) spec.normal else spec.shift
+                        hintLabel = if (shift) spec.normal else spec.shift,
+                        onLongTap = { onKeySpecTap(spec, forceShift = true) }
                     ) { onKeySpecTap(spec) }
                 } +
                 listOf(backspaceKey(1.45f))
@@ -473,120 +483,190 @@ class BanglaImeService : InputMethodService() {
             simpleKey("🌐", 1.1f, special = true) { switchLayout() },
             simpleKey(",", 0.9f) { onSymbol(",") },
             space,
-simpleKey(if (isBn) "।" else ".", 0.9f) { onSymbol(if (isBn) "।" else ".") },
-simpleKey("😊", 1.0f, special = true) { onSymbol("😊") },
-simpleKey("⏎", 1.3f, special = true) { onEnter() }
-))
-}
-private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
-orientation = LinearLayout.HORIZONTAL
-for (v in views) addView(v)
-}
-private fun gap(weight: Float) = View(this).apply {
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight)
-}
-private fun dualKey(mainLabel: String, hintLabel: String, weight: Float = 1f, onTap: () -> Unit): FrameLayout {
-val frame = FrameLayout(this).apply {
-background = keyBackground(special = false, active = false)
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
-setMargins(dp(2), dp(3), dp(2), dp(3))
-}
-setOnClickListener {
-performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-onTap()
-}
-}
-if (hintLabel.isNotEmpty() && hintLabel != mainLabel) {
-val hintTv = TextView(this).apply {
-text = hintLabel
-textSize = 10f
-setTextColor(cHint)
-gravity = Gravity.TOP or Gravity.END
-setPadding(0, dp(2), dp(4), 0)
-layoutParams = FrameLayout.LayoutParams(
-FrameLayout.LayoutParams.MATCH_PARENT,
-FrameLayout.LayoutParams.WRAP_CONTENT
-)
-}
-frame.addView(hintTv)
-}
-val mainTv = TextView(this).apply {
-text = mainLabel
-textSize = 19f
-setTextColor(cText)
-gravity = Gravity.CENTER
-setPadding(0, dp(3), 0, 0)
-layoutParams = FrameLayout.LayoutParams(
-FrameLayout.LayoutParams.MATCH_PARENT,
-FrameLayout.LayoutParams.MATCH_PARENT
-)
-}
-frame.addView(mainTv)
-return frame
-}
-private fun simpleKey(label: String, weight: Float = 1f, special: Boolean = false, active: Boolean = false, onTap: () -> Unit): TextView =
-TextView(this).apply {
-text = label
-gravity = Gravity.CENTER
-textSize = if (label.length > 3) 13f else 17f
-setTextColor(if (active) cBg else cText)
-background = keyBackground(special, active)
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
-setMargins(dp(2), dp(3), dp(2), dp(3))
-}
-setOnClickListener {
-performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-onTap()
-}
-}
-private fun backspaceKey(weight: Float): TextView {
-var repeating = false
-val repeat = object : Runnable {
-override fun run() {
-if (repeating) {
-onBackspace()
-handler.postDelayed(this, 60)
-}
-}
-}
-return simpleKey("⌫", weight, special = true) {}.apply {
-setOnClickListener(null)
-setOnTouchListener { v, e ->
-when (e.actionMasked) {
-MotionEvent.ACTION_DOWN -> {
-repeating = true
-v.isPressed = true
-v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-onBackspace()
-handler.removeCallbacks(repeat)
-handler.postDelayed(repeat, 450)
-}
-MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
-repeating = false
-v.isPressed = false
-handler.removeCallbacks(repeat)
-handler.removeCallbacksAndMessages(null)
-}
-}
-true
-}
-}
-}
-private fun keyBackground(special: Boolean, active: Boolean): StateListDrawable {
-fun shape(c: Int) = GradientDrawable().apply {
-cornerRadius = dp(6).toFloat()
-setColor(c)
-}
-val normalColor = when {
-active -> cAccent
-special -> cSpecial
-else -> cKey
-}
-val pressedColor = if (special) cSpecialDown else cKeyDown
-return StateListDrawable().apply {
-addState(intArrayOf(android.R.attr.state_pressed), shape(pressedColor))
-addState(intArrayOf(), shape(normalColor))
-}
-}
-private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
+            simpleKey(if (isBn) "।" else ".", 0.9f) { onSymbol(if (isBn) "।" else ".") },
+            simpleKey("😊", 1.0f, special = true) { onSymbol("😊") },
+            simpleKey("⏎", 1.3f, special = true) { onEnter() }
+        ))
+    }
+
+    private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        for (v in views) addView(v)
+    }
+
+    private fun gap(weight: Float) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(0, dp(47), weight)
+    }
+
+    private fun showKeyPopup(anchor: View, text: String) {
+        try {
+            keyPopup?.dismiss()
+            val tv = TextView(this).apply {
+                this.text = text
+                textSize = 24f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat()
+                    setColor(cAccent)
+                }
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+            }
+            val pw = PopupWindow(tv, dp(52), dp(56), false)
+            val loc = IntArray(2)
+            anchor.getLocationInWindow(loc)
+            pw.showAtLocation(anchor, Gravity.NO_GRAVITY, loc[0] + (anchor.width - dp(52)) / 2, loc[1] - dp(60))
+            keyPopup = pw
+        } catch (_: Exception) {}
+    }
+
+    private fun dualKey(
+        mainLabel: String,
+        hintLabel: String,
+        weight: Float = 1f,
+        onLongTap: (() -> Unit)? = null,
+        onTap: () -> Unit
+    ): FrameLayout {
+        val frame = FrameLayout(this).apply {
+            background = keyBackground(special = false, active = false)
+            layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(3))
+            }
+        }
+
+        if (hintLabel.isNotEmpty() && hintLabel != mainLabel) {
+            val hintTv = TextView(this).apply {
+                text = hintLabel
+                textSize = 10f
+                setTextColor(cHint)
+                gravity = Gravity.TOP or Gravity.END
+                setPadding(0, dp(2), dp(4), 0)
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            frame.addView(hintTv)
+        }
+
+        val mainTv = TextView(this).apply {
+            text = mainLabel
+            textSize = 19f
+            setTextColor(cText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, 0)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        frame.addView(mainTv)
+
+        var longPressed = false
+        val longPressRunnable = Runnable {
+            if (hintLabel.isNotEmpty() && onLongTap != null) {
+                longPressed = true
+                frame.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showKeyPopup(frame, hintLabel)
+            }
+        }
+
+        frame.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    longPressed = false
+                    v.isPressed = true
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    showKeyPopup(v, mainLabel)
+                    handler.postDelayed(longPressRunnable, 320)
+                }
+                MotionEvent.ACTION_UP -> {
+                    v.isPressed = false
+                    handler.removeCallbacks(longPressRunnable)
+                    keyPopup?.dismiss()
+                    if (longPressed && onLongTap != null) {
+                        onLongTap()
+                    } else {
+                        onTap()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
+                    v.isPressed = false
+                    handler.removeCallbacks(longPressRunnable)
+                    keyPopup?.dismiss()
+                }
+            }
+            true
+        }
+        return frame
+    }
+
+    private fun simpleKey(label: String, weight: Float = 1f, special: Boolean = false, active: Boolean = false, onTap: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = if (label.length > 3) 13f else 17f
+            setTextColor(if (active) cBg else cText)
+            background = keyBackground(special, active)
+            layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(3))
+            }
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                onTap()
+            }
+        }
+
+    private fun backspaceKey(weight: Float): TextView {
+        var repeating = false
+        val repeat = object : Runnable {
+            override fun run() {
+                if (repeating) {
+                    onBackspace()
+                    handler.postDelayed(this, 60)
+                }
+            }
+        }
+        return simpleKey("⌫", weight, special = true) {}.apply {
+            setOnClickListener(null)
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        repeating = true
+                        v.isPressed = true
+                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        onBackspace()
+                        handler.removeCallbacks(repeat)
+                        handler.postDelayed(repeat, 450)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
+                        repeating = false
+                        v.isPressed = false
+                        handler.removeCallbacks(repeat)
+                        handler.removeCallbacksAndMessages(null)
+                    }
+                }
+                true
+            }
+        }
+    }
+
+    private fun keyBackground(special: Boolean, active: Boolean): StateListDrawable {
+        fun shape(c: Int) = GradientDrawable().apply {
+            cornerRadius = dp(6).toFloat()
+            setColor(c)
+        }
+        val normalColor = when {
+            active -> cAccent
+            special -> cSpecial
+            else -> cKey
+        }
+        val pressedColor = if (special) cSpecialDown else cKeyDown
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(pressedColor))
+            addState(intArrayOf(), shape(normalColor))
+        }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
 }
