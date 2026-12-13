@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://android.com"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- White Keycap Shape -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,30 L74,30 Q80,30 80,36 L80,72 Q80,78 74,78 L34,78 Q28,78 28,72 L28,36 Q28,30 34,30 Z" />
+    <!-- Top Matra of 'ম' -->
+    <path
+        android:fillColor="#006A4E"
+        android:pathData="M37,40 L71,40 L71,44 L37,44 Z" />
+    <!-- Stylized 'ম' Body -->
+    <path
+        android:fillColor="#006A4E"
+        android:pathData="M43,43 L47,43 L47,56 C47,60 44,63 40,63 C37,63 35,61 35,58 C35,55 38,53 41,53 C43,53 45,54 47,56 L58,64 L58,43 L62,43 L62,70 L58,70 L45,60 C43,64 39,67 35,65 C31,63 31,56 35,52 C38,50 41,50 43,51 Z" />
+</vector>
