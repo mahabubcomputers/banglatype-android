@@ -8,11 +8,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.banglatype.keyboard"   // CHANGE to your own unique id before publishing; it can never change later
+        applicationId = "com.banglatype.keyboard"
         minSdk = 24
-        targetSdk = 35                              // Play requires a recent target API; raise it when Play Console asks
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 34
+        versionCode = 2
+        versionName = "1.1"
     }
     buildTypes {
         release {
@@ -29,7 +29,6 @@ android {
 }
 
 dependencies {
-    // No runtime libraries on purpose: tiny APK, and no INTERNET permission anywhere.
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")   // org.json is built into Android; tests run on a plain JVM
+    testImplementation("org.json:json:20240303")
 }
