@@ -78,8 +78,9 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
         }
 
-        box.addView(titleText("BanglaType Pro", 26f, Color.parseColor("#006A4E")))
-        box.addView(subText("বিজয়, জাতীয় ২০১৮, ফোনেটিক, English ও ভয়েস কিবোর্ড"))
+        box.addView(titleText("মুক্ত বাংলা কিবোর্ড", 26f, Color.parseColor("#006A4E")))
+        box.addView(subText("বর্ণ, জাতীয়, বিজয়, ফোনেটিক, English ও ভয়েস কিবোর্ড"))
+
 
         status = titleText("স্ট্যাটাস লোড হচ্ছে...", 15f)
         box.addView(status)
@@ -108,9 +109,12 @@ class MainActivity : Activity() {
         box.addView(titleText("৩. লিখে পরীক্ষা করুন"))
         box.addView(EditText(this).apply {
             hint = "এখানে ট্যাপ করে লিখে বা ভয়েস চেপে পরীক্ষা করুন..."
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.GRAY)
             minLines = 2
             gravity = Gravity.TOP
         })
+
 
         box.addView(titleText("৪. নিজের মতো লেআউট সাজান (Layout Editor)"))
         LayoutManager.ALL_IDS.forEach { layoutId ->
