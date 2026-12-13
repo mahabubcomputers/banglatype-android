@@ -7,16 +7,18 @@ import org.json.JSONObject
 data class KeySpec(var normal: String, var shift: String)
 
 object LayoutManager {
-    const val BIJOY = "bijoy"
+    const val BORNO = "borno"
     const val JATIYA = "jatiya"
+    const val BIJOY = "bijoy"
     const val PHONETIC = "phonetic"
     const val ENGLISH = "english"
 
-    val ALL_IDS = listOf(JATIYA, BIJOY, PHONETIC, ENGLISH)
+    val ALL_IDS = listOf(BORNO, JATIYA, BIJOY, PHONETIC, ENGLISH)
 
     fun label(id: String): String = when (id) {
-        BIJOY -> "বিজয়"
+        BORNO -> "বর্ণ"
         JATIYA -> "জাতীয়"
+        BIJOY -> "বিজয়"
         PHONETIC -> "ফোনেটিক"
         ENGLISH -> "English"
         else -> id
@@ -29,8 +31,25 @@ object LayoutManager {
         return ALL_IDS[(idx + 1) % ALL_IDS.size]
     }
 
-    // Default rows for each layout (5 rows including number row; bottom action row is built dynamically)
     private fun defaultRows(id: String): List<List<KeySpec>> = when (id) {
+        BORNO -> listOf(
+            listOf(
+                KeySpec("অ", "আ"), KeySpec("ই", "ঈ"), KeySpec("উ", "ঊ"), KeySpec("ঋ", "এ"), KeySpec("ঐ", "ও"),
+                KeySpec("ঔ", "১"), KeySpec("২", "৩"), KeySpec("৪", "৫"), KeySpec("৬", "৭"), KeySpec("৮", "৯")
+            ),
+            listOf(
+                KeySpec("ক", "খ"), KeySpec("গ", "ঘ"), KeySpec("ঙ", "চ"), KeySpec("ছ", "জ"), KeySpec("ঝ", "ঞ"),
+                KeySpec("ট", "ঠ"), KeySpec("ড", "ঢ"), KeySpec("ণ", "ত"), KeySpec("থ", "দ"), KeySpec("ধ", "ন")
+            ),
+            listOf(
+                KeySpec("প", "ফ"), KeySpec("ব", "ভ"), KeySpec("ম", "য"), KeySpec("র", "ল"), KeySpec("শ", "ষ"),
+                KeySpec("স", "হ"), KeySpec("ড়", "ঢ়"), KeySpec("য়", "ৎ"), KeySpec("ং", "ঃ")
+            ),
+            listOf(
+                KeySpec("া", "ি"), KeySpec("ী", "ু"), KeySpec("ূ", "ৃ"), KeySpec("ে", "ৈ"), KeySpec("ো", "ৌ"),
+                KeySpec("্", "্য"), KeySpec("্র", "র্")
+            )
+        )
         JATIYA -> listOf(
             listOf(
                 KeySpec("১", "1"), KeySpec("২", "2"), KeySpec("৩", "3"), KeySpec("৪", "4"), KeySpec("৫", "5"),
@@ -55,7 +74,7 @@ object LayoutManager {
                 KeySpec("৬", "^"), KeySpec("৭", "&"), KeySpec("৮", "*"), KeySpec("৯", "("), KeySpec("০", ")")
             ),
             listOf(
-                KeySpec("ঙ", "ং"), KeySpec("য", "য়"), KeySpec("ড", "ঢ"), KeySpec("প", "ফ"), KeySpec("ট", "ঠ"),
+                KeySpec("ঙ", "ং"), KeySpec("য", "\u09CDয"), KeySpec("ড", "ঢ"), KeySpec("প", "ফ"), KeySpec("ট", "ঠ"),
                 KeySpec("চ", "ছ"), KeySpec("জ", "ঝ"), KeySpec("হ", "ঞ"), KeySpec("গ", "ঘ"), KeySpec("ড়", "ঢ়")
             ),
             listOf(
@@ -63,7 +82,7 @@ object LayoutManager {
                 KeySpec("ব", "ভ"), KeySpec("ক", "খ"), KeySpec("ত", "থ"), KeySpec("দ", "ধ")
             ),
             listOf(
-                KeySpec("ৗ", "ঔ"), KeySpec("ো", "ও"), KeySpec("ে", "এ"), KeySpec("র", "ল"), KeySpec("ন", "ণ"),
+                KeySpec("ৗ", "ঔ"), KeySpec("ো", "ও"), KeySpec("ে", "এ"), KeySpec("র", "\u09CDর"), KeySpec("ন", "ণ"),
                 KeySpec("স", "ষ"), KeySpec("ম", "শ")
             )
         )
@@ -85,7 +104,7 @@ object LayoutManager {
                 KeySpec("n", "N"), KeySpec("m", "M")
             )
         )
-        else -> listOf( // ENGLISH
+        else -> listOf(
             listOf(
                 KeySpec("1", "!"), KeySpec("2", "@"), KeySpec("3", "#"), KeySpec("4", "$"), KeySpec("5", "%"),
                 KeySpec("6", "^"), KeySpec("7", "&"), KeySpec("8", "*"), KeySpec("9", "("), KeySpec("0", ")")
