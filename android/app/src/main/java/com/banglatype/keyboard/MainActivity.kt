@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private val MIC_PERM_REQ = 1002
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(android.R.style.Theme_DeviceDefault_NoActionBar)
         super.onCreate(savedInstanceState)
         try {
             buildUi()
