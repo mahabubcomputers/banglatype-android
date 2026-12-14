@@ -4,13 +4,8 @@
     android:supportsSwitchingToNextInputMethod="true">
 
     <subtype
-        android:label="মুক্ত বাংলা (বাংলা)"
+        android:label="Mukto Bangla Keyboard"
         android:imeSubtypeLocale="bn_BD"
-        android:imeSubtypeMode="keyboard" />
-
-    <subtype
-        android:label="Mukto Bangla (English)"
-        android:imeSubtypeLocale="en_US"
         android:imeSubtypeMode="keyboard" />
 
 </input-method>
