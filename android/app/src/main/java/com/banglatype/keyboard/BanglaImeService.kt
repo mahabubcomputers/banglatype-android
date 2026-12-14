@@ -579,12 +579,12 @@ if (symbols) onSymbol(spec.shift) else onKeySpecTap(spec)
 }
 }.toTypedArray()))
 if (symbols) {
-val s2 = "@#৳%&-+()"
-val s3 = "*"':;!?/_"
-keysBox.addView(row(s2.map { ch -> simpleKey(ch.toString()) { onSymbol(ch.toString()) } }.toTypedArray()))
-keysBox.addView(row((s3.map { ch -> simpleKey(ch.toString()) { onSymbol(ch.toString()) } } +
-listOf(backspaceKey(1.5f))).toTypedArray()))
-} else {
+            val s2 = listOf("@", "#", "৳", "%", "&", "-", "+", "(", ")")
+            val s3 = listOf("*", "\u0022", "'", ":", ";", "!", "?", "/", "_")
+            keysBox.addView(rowList(s2.map { ch -> simpleKey(ch) { onSymbol(ch) } }))
+            keysBox.addView(rowList(s3.map { ch -> simpleKey(ch) { onSymbol(ch) } } + listOf(backspaceKey(1.5f))))
+        }
+ else {
 keysBox.addView(row(*rows[1].map { spec ->
 dualKey(
 mainLabel = if (shift) spec.shift else spec.normal,
@@ -638,6 +638,10 @@ simpleKey("⏎", 1.3f, special = true) { onEnter() }
 private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
 orientation = LinearLayout.HORIZONTAL
 for (v in views) addView(v)
+}
+private fun rowList(views: List<View>): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        for (v in views) addView(v)
 }
 private fun gap(weight: Float) = View(this).apply {
 layoutParams = LinearLayout.LayoutParams(0, dp(47), weight)
