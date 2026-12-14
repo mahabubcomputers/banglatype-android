@@ -681,7 +681,7 @@ engine.out
 currentInputConnection?.getTextBeforeCursor(30, 0)
 ?.toString()
 ?.trim()
-?.split("\s+".toRegex())
+?.split("\\s+".toRegex())
 ?.lastOrNull() ?: ""
 }
 commitWord()
@@ -771,7 +771,7 @@ if (symbols) onSymbol(spec.shift) else onKeySpecTap(spec)
 }))
 if (symbols) {
 val s2 = listOf("@", "#", "৳", "%", "&", "-", "+", "(", ")")
-val s3 = listOf("*", "\u0022", "'", ":", ";", "!", "?", "/", "_")
+val s3 = listOf("*", 34.toChar().toString(), "'", ":", ";", "!", "?", "/", "_")
 keysBox.addView(rowList(s2.map { ch -> simpleKey(ch) { onSymbol(ch) } }))
 keysBox.addView(rowList(s3.map { ch -> simpleKey(ch) { onSymbol(ch) } } + listOf(backspaceKey(1.5f))))
 } else {
@@ -830,7 +830,7 @@ private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
 orientation = LinearLayout.HORIZONTAL
 for (v in views) addView(v)
 }
-private fun rowList(views: List): LinearLayout = LinearLayout(this).apply {
+private fun rowList(views: List<View>): LinearLayout = LinearLayout(this).apply {
 orientation = LinearLayout.HORIZONTAL
 for (v in views) addView(v)
 }
