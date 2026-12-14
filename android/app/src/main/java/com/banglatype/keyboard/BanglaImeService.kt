@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
@@ -46,6 +47,8 @@ class BanglaImeService : InputMethodService() {
 
     private lateinit var engine: Engine
     private lateinit var dict: Dictionary
+    private lateinit var smartPredictor: SmartPredictor
+    private var lastCommittedWord = ""
     private val handler = Handler(Looper.getMainLooper())
 
     private var currentLayoutId = LayoutManager.BORNO
@@ -56,10 +59,21 @@ class BanglaImeService : InputMethodService() {
     private var lastShiftTap = 0L
     private var isListening = false
 
+    // ওয়ান-হ্যান্ডেড মোড (0 = Normal, 1 = Right, 2 = Left) ও রিসাইজ (41, 47, 54)
+    private var oneHandedMode = 0
+    private var keyHeightDp = 47
+
+    // গ্লাইড / সোয়াইপ টাইপিং ট্র্যাকার
+    private val keyHitBoxes = mutableListOf<Pair<Rect, String>>()
+    private val glideBuffer = StringBuilder()
+    private var isGliding = false
+    private var lastGlidedChar = ""
+
     private var speechRecognizer: SpeechRecognizer? = null
     private var keyPopup: PopupWindow? = null
 
     private var root: LinearLayout? = null
+    private lateinit var mainWrapper: LinearLayout
     private lateinit var keysBox: LinearLayout
     private lateinit var clipboardPanel: ScrollView
     private lateinit var clipboardList: LinearLayout
@@ -88,6 +102,9 @@ class BanglaImeService : InputMethodService() {
     private fun loadPaletteAndBackground() {
         val prefs = getSharedPreferences("banglatype", MODE_PRIVATE)
         currentLayoutId = prefs.getString("active_layout", LayoutManager.BORNO) ?: LayoutManager.BORNO
+        oneHandedMode = prefs.getInt("one_handed_mode", 0)
+        keyHeightDp = prefs.getInt("key_height_dp", 47)
+
         val id = prefs.getString("theme", "dark") ?: "dark"
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val p = Themes.palette(id, night)
@@ -142,6 +159,7 @@ class BanglaImeService : InputMethodService() {
         engine = Engine(JSONObject(layoutJson), nukta = "single")
         val words = assets.open("words.txt").bufferedReader(Charsets.UTF_8).use { it.readLines() }
         dict = Dictionary(words, File(filesDir, "words.json"))
+        smartPredictor = SmartPredictor(this)
         setupClipboardListener()
     }
 
@@ -155,36 +173,42 @@ class BanglaImeService : InputMethodService() {
         root = r
         loadPaletteAndBackground()
 
+        mainWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        r.addView(mainWrapper)
+
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, dp(4), dp(2))
+            setPadding(dp(2), 0, dp(2), dp(2))
         }
 
-        val clipBtn = TextView(this).apply {
-            text = "📋"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-            setOnClickListener { toggleClipboardPanel() }
-        }
-        bar.addView(clipBtn)
+        bar.addView(createTopToolBtn("📋") { toggleClipboardPanel() })
+        bar.addView(createTopToolBtn("🤚") { cycleOneHandedMode() })
+        bar.addView(createTopToolBtn("↕️") { cycleKeyboardHeight() })
 
         previewView = TextView(this).apply {
-            textSize = 13f
+            textSize = 12f
             setTextColor(cHint)
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 0.9f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 0.8f)
         }
         bar.addView(previewView)
 
         candViews.clear()
         repeat(3) {
             val tv = TextView(this).apply {
-                textSize = 16f
+                textSize = 15f
                 setTextColor(cText)
                 gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.2f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1.1f)
                 setOnClickListener {
                     val w = text.toString()
                     if (w.isNotEmpty()) pickSuggestion(w)
@@ -196,82 +220,223 @@ class BanglaImeService : InputMethodService() {
 
         micBtn = TextView(this).apply {
             text = "🎤"
-            textSize = 18f
+            textSize = 17f
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(38))
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(38))
             setOnClickListener { toggleVoiceTyping() }
         }
         bar.addView(micBtn)
 
-        r.addView(bar)
+        mainWrapper.addView(bar)
 
         setupClipboardPanel()
-        r.addView(clipboardPanel)
+        mainWrapper.addView(clipboardPanel)
 
         setupEmojiPanel()
-        r.addView(emojiPanel)
+        mainWrapper.addView(emojiPanel)
 
-        keysBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        r.addView(keysBox)
-
-        rebuild()
-        refreshSuggestions()
-        return r
-    }
-
-    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
-        super.onStartInputView(info, restarting)
-        handler.removeCallbacksAndMessages(null)
-        keyPopup?.dismiss()
-        engine.reset()
-        loadPaletteAndBackground()
-        isClipboardVisible = false
-        isEmojiVisible = false
-        if (::clipboardPanel.isInitialized) clipboardPanel.visibility = View.GONE
-        if (::emojiPanel.isInitialized) emojiPanel.visibility = View.GONE
-        if (::keysBox.isInitialized) keysBox.visibility = View.VISIBLE
-
-        plain = isPlainField(info)
-        if (!restarting) {
-            shift = false; caps = false; symbols = false
-        }
-        rebuild()
-        refreshSuggestions()
-    }
-
-    override fun onFinishInputView(finishingInput: Boolean) {
-        handler.removeCallbacksAndMessages(null)
-        keyPopup?.dismiss()
-        stopVoiceTyping()
-        commitWord(learn = false)
-        dict.save()
-        super.onFinishInputView(finishingInput)
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        keyPopup?.dismiss()
-        speechRecognizer?.destroy()
-        dict.save()
-        super.onDestroy()
-    }
-
-    private fun isPlainField(info: EditorInfo?): Boolean {
-        if (info == null) return false
-        val cls = info.inputType and InputType.TYPE_MASK_CLASS
-        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) return true
-        if (cls == InputType.TYPE_CLASS_TEXT) {
-            val v = info.inputType and InputType.TYPE_MASK_VARIATION
-            return v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-                v == InputType.TYPE_TEXT_VARIATION_URI
-        }
-        return false
-    }
-
-    private fun setupClipboardListener() {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.addPrimaryClipChangedListener {
+        keysBox = object : LinearLayout(this) {
+            override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        isGliding = false
+                        glideBuffer.clear()
+                        lastGlidedChar = ""
+                        val hit = findKeyAt(ev.x.toInt(), ev.y.toInt())
+                        if (hit != null) {
+                            lastGlidedChar = hit
+                            glideBuffer.append(hit)
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val hit = findKeyAt(ev.x.toInt(), ev.y.toInt())
+                        if (hit != null && hit != lastGlidedChar) {
+                            isGliding = true
+                            keyPopup?.dismiss()
+                            handler.removeCallbacksAndMessages(null)
+                            lastGlidedChar = hit
+                            glideBuffer.append(hit)
+                            previewView.text = glideBuffer.toString()
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+if (isGliding && glideBuffer.length > 1) {
+finishGlideGesture(glideBuffer.toString())
+isGliding = false
+glideBuffer.clear()
+return true
+}
+isGliding = false
+glideBuffer.clear()
+}
+}
+return super.onInterceptTouchEvent(ev)
+}
+}.apply {
+orientation = LinearLayout.VERTICAL
+}
+mainWrapper.addView(keysBox)
+applyOneHandedLayout()
+rebuild()
+refreshSuggestions()
+return r
+}
+private fun createTopToolBtn(icon: String, onClick: () -> Unit): TextView {
+return TextView(this).apply {
+text = icon
+textSize = 15f
+gravity = Gravity.CENTER
+layoutParams = LinearLayout.LayoutParams(dp(32), dp(38))
+setOnClickListener {
+performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+onClick()
+}
+}
+}
+private fun cycleOneHandedMode() {
+oneHandedMode = (oneHandedMode + 1) % 3
+getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("one_handed_mode", oneHandedMode).apply()
+applyOneHandedLayout()
+val msg = when (oneHandedMode) {
+1 -> "এক হাত মোড: ডান পাশ"
+2 -> "এক হাত মোড: বাম পাশ"
+else -> "পূর্ণ স্ক্রিন মোড"
+}
+Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+}
+private fun applyOneHandedLayout() {
+if (!::mainWrapper.isInitialized) return
+val screenWidth = resources.displayMetrics.widthPixels
+val params = mainWrapper.layoutParams as LinearLayout.LayoutParams
+when (oneHandedMode) {
+1 -> {
+params.width = (screenWidth * 0.82f).toInt()
+params.gravity = Gravity.END
+}
+2 -> {
+params.width = (screenWidth * 0.82f).toInt()
+params.gravity = Gravity.START
+}
+else -> {
+params.width = ViewGroup.LayoutParams.MATCH_PARENT
+params.gravity = Gravity.CENTER_HORIZONTAL
+}
+}
+mainWrapper.layoutParams = params
+keysBox.post { mapKeyHitBoxes() }
+}
+private fun cycleKeyboardHeight() {
+keyHeightDp = when (keyHeightDp) {
+47 -> 54
+54 -> 41
+else -> 47
+}
+getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("key_height_dp", keyHeightDp).apply()
+rebuild()
+val label = when (keyHeightDp) {
+54 -> "বড় (Large)"
+41 -> "ছোট (Compact)"
+else -> "মাঝারি (Normal)"
+}
+Toast.makeText(this, "কিবোর্ড সাইজ: $label", Toast.LENGTH_SHORT).show()
+}
+private fun mapKeyHitBoxes() {
+keyHitBoxes.clear()
+for (i in 0 until keysBox.childCount) {
+val rowView = keysBox.getChildAt(i) as? LinearLayout ?: continue
+for (j in 0 until rowView.childCount) {
+val cell = rowView.getChildAt(j)
+val tagText = cell.tag as? String ?: continue
+val rect = Rect(
+cell.left + rowView.left,
+cell.top + rowView.top,
+cell.right + rowView.left,
+cell.bottom + rowView.top
+)
+keyHitBoxes.add(rect to tagText)
+}
+}
+}
+private fun findKeyAt(x: Int, y: Int): String? {
+for ((rect, char) in keyHitBoxes) {
+if (rect.contains(x, y)) return char
+}
+return null
+}
+private fun finishGlideGesture(swipedText: String) {
+val ic = currentInputConnection ?: return
+previewView.text = ""
+if (isPhoneticMode) {
+for (ch in swipedText) {
+engine.feed(ch)
+}
+ic.finishComposingText()
+val result = engine.out.ifEmpty { swipedText }
+ic.commitText("$result ", 1)
+dict.learn(result)
+smartPredictor.addUserWord(result)
+lastCommittedWord = result
+engine.reset()
+} else {
+val matches = dict.lookup(swipedText.take(2), 3)
+val bestWord = matches.firstOrNull() ?: swipedText
+ic.commitText("$bestWord ", 1)
+dict.learn(bestWord)
+smartPredictor.addUserWord(bestWord)
+lastCommittedWord = bestWord
+}
+val nextCands = smartPredictor.predictNextWords(lastCommittedWord)
+candViews.forEachIndexed { i, tv -> tv.text = if (i < nextCands.size) nextCands[i] else "" }
+}
+override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+super.onStartInputView(info, restarting)
+handler.removeCallbacksAndMessages(null)
+keyPopup?.dismiss()
+engine.reset()
+loadPaletteAndBackground()
+isClipboardVisible = false
+isEmojiVisible = false
+if (::clipboardPanel.isInitialized) clipboardPanel.visibility = View.GONE
+if (::emojiPanel.isInitialized) emojiPanel.visibility = View.GONE
+if (::keysBox.isInitialized) keysBox.visibility = View.VISIBLE
+plain = isPlainField(info)
+if (!restarting) {
+shift = false; caps = false; symbols = false
+}
+applyOneHandedLayout()
+rebuild()
+refreshSuggestions()
+}
+override fun onFinishInputView(finishingInput: Boolean) {
+handler.removeCallbacksAndMessages(null)
+keyPopup?.dismiss()
+stopVoiceTyping()
+commitWord(learn = false)
+dict.save()
+super.onFinishInputView(finishingInput)
+}
+override fun onDestroy() {
+handler.removeCallbacksAndMessages(null)
+keyPopup?.dismiss()
+speechRecognizer?.destroy()
+dict.save()
+super.onDestroy()
+}
+private fun isPlainField(info: EditorInfo?): Boolean {
+if (info == null) return false
+val cls = info.inputType and InputType.TYPE_MASK_CLASS
+if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) return true
+if (cls == InputType.TYPE_CLASS_TEXT) {
+val v = info.inputType and InputType.TYPE_MASK_VARIATION
+return v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+v == InputType.TYPE_TEXT_VARIATION_URI
+}
+return false
+}
+private fun setupClipboardListener() {
+val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+clipboard.addPrimaryClipChangedListener {
 val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
 if (!text.isNullOrBlank()) {
 clipHistory.remove(text)
@@ -485,7 +650,10 @@ if (engine.feed(ch)) {
 ic.setComposingText(engine.out, 1)
 } else {
 ic.finishComposingText()
-if (previous.isNotEmpty()) dict.learn(previous)
+if (previous.isNotEmpty()) {
+dict.learn(previous)
+smartPredictor.addUserWord(previous)
+}
 ic.commitText(outStr, 1)
 }
 refreshSuggestions()
@@ -507,8 +675,25 @@ currentInputConnection?.commitText(s, 1)
 }
 private fun onSpace() {
 handler.removeCallbacksAndMessages(null)
+val wordToSave = if (isPhoneticMode && engine.out.isNotEmpty()) {
+engine.out
+} else {
+currentInputConnection?.getTextBeforeCursor(30, 0)
+?.toString()
+?.trim()
+?.split("\s+".toRegex())
+?.lastOrNull() ?: ""
+}
 commitWord()
 currentInputConnection?.commitText(" ", 1)
+if (wordToSave.isNotEmpty()) {
+lastCommittedWord = wordToSave
+smartPredictor.addUserWord(wordToSave)
+val nextCands = smartPredictor.predictNextWords(lastCommittedWord)
+candViews.forEachIndexed { i, tv ->
+tv.text = if (i < nextCands.size) nextCands[i] else ""
+}
+}
 }
 private fun onEnter() {
 handler.removeCallbacksAndMessages(null)
@@ -548,16 +733,22 @@ refreshSuggestions()
 private fun commitWord(learn: Boolean = true) {
 if (engine.buf.isNotEmpty()) {
 currentInputConnection?.finishComposingText()
-if (learn) dict.learn(engine.out)
+if (learn) {
+dict.learn(engine.out)
+smartPredictor.addUserWord(engine.out)
+}
 }
 engine.reset()
 refreshSuggestions()
 }
 private fun pickSuggestion(word: String) {
-currentInputConnection?.commitText(word, 1)
+currentInputConnection?.commitText("$word ", 1)
 dict.learn(word)
+smartPredictor.addUserWord(word)
+lastCommittedWord = word
 engine.reset()
-refreshSuggestions()
+val nextCands = smartPredictor.predictNextWords(word)
+candViews.forEachIndexed { i, tv -> tv.text = if (i < nextCands.size) nextCands[i] else "" }
 }
 private fun refreshSuggestions() {
 if (root == null) return
@@ -569,7 +760,7 @@ private fun rebuild() {
 if (root == null) return
 keysBox.removeAllViews()
 val rows = LayoutManager.getLayout(this, activeLayout)
-keysBox.addView(row(*rows[0].map { spec ->
+keysBox.addView(rowList(rows[0].map { spec ->
 dualKey(
 mainLabel = if (symbols) spec.shift else (if (shift) spec.shift else spec.normal),
 hintLabel = if (symbols) "" else (if (shift) spec.normal else spec.shift),
@@ -577,22 +768,21 @@ onLongTap = { if (!symbols) onKeySpecTap(spec, forceShift = true) }
 ) {
 if (symbols) onSymbol(spec.shift) else onKeySpecTap(spec)
 }
-}.toTypedArray()))
+}))
 if (symbols) {
-            val s2 = listOf("@", "#", "৳", "%", "&", "-", "+", "(", ")")
-            val s3 = listOf("*", "\u0022", "'", ":", ";", "!", "?", "/", "_")
-            keysBox.addView(rowList(s2.map { ch -> simpleKey(ch) { onSymbol(ch) } }))
-            keysBox.addView(rowList(s3.map { ch -> simpleKey(ch) { onSymbol(ch) } } + listOf(backspaceKey(1.5f))))
-        }
- else {
-keysBox.addView(row(*rows[1].map { spec ->
+val s2 = listOf("@", "#", "৳", "%", "&", "-", "+", "(", ")")
+val s3 = listOf("*", "\u0022", "'", ":", ";", "!", "?", "/", "_")
+keysBox.addView(rowList(s2.map { ch -> simpleKey(ch) { onSymbol(ch) } }))
+keysBox.addView(rowList(s3.map { ch -> simpleKey(ch) { onSymbol(ch) } } + listOf(backspaceKey(1.5f))))
+} else {
+keysBox.addView(rowList(rows[1].map { spec ->
 dualKey(
 mainLabel = if (shift) spec.shift else spec.normal,
 hintLabel = if (shift) spec.normal else spec.shift,
 onLongTap = { onKeySpecTap(spec, forceShift = true) }
 ) { onKeySpecTap(spec) }
-}.toTypedArray()))
-keysBox.addView(row(*(
+}))
+keysBox.addView(rowList(
 listOf(gap(0.4f)) +
 rows[2].map { spec ->
 dualKey(
@@ -602,9 +792,9 @@ onLongTap = { onKeySpecTap(spec, forceShift = true) }
 ) { onKeySpecTap(spec) }
 } +
 listOf(gap(0.4f))
-).toTypedArray()))
+))
 val shiftIcon = if (caps) "⇪" else "⬆"
-keysBox.addView(row(*(
+keysBox.addView(rowList(
 listOf(simpleKey(shiftIcon, 1.45f, special = true, active = shift || caps) { onShift() }) +
 rows[3].map { spec ->
 dualKey(
@@ -614,7 +804,7 @@ onLongTap = { onKeySpecTap(spec, forceShift = true) }
 ) { onKeySpecTap(spec) }
 } +
 listOf(backspaceKey(1.45f))
-).toTypedArray()))
+))
 }
 val isBn = LayoutManager.isBangla(activeLayout)
 val spaceLabel = LayoutManager.label(activeLayout)
@@ -634,19 +824,21 @@ simpleKey(if (isBn) "।" else ".", 0.9f) { onSymbol(if (isBn) "।" else ".") }
 simpleKey("😊", 1.0f, special = true) { toggleEmojiPanel() },
 simpleKey("⏎", 1.3f, special = true) { onEnter() }
 ))
+keysBox.post { mapKeyHitBoxes() }
 }
 private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
 orientation = LinearLayout.HORIZONTAL
 for (v in views) addView(v)
 }
-private fun rowList(views: List<View>): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        for (v in views) addView(v)
+private fun rowList(views: List): LinearLayout = LinearLayout(this).apply {
+orientation = LinearLayout.HORIZONTAL
+for (v in views) addView(v)
 }
 private fun gap(weight: Float) = View(this).apply {
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight)
+layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp), weight)
 }
 private fun showKeyPopup(anchor: View, text: String) {
+if (isGliding) return
 try {
 keyPopup?.dismiss()
 val tv = TextView(this).apply {
@@ -675,8 +867,9 @@ onLongTap: (() -> Unit)? = null,
 onTap: () -> Unit
 ): FrameLayout {
 val frame = FrameLayout(this).apply {
+tag = mainLabel
 background = keyBackground(special = false, active = false)
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
+layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp), weight).apply {
 setMargins(dp(2), dp(3), dp(2), dp(3))
 }
 }
@@ -708,7 +901,7 @@ FrameLayout.LayoutParams.MATCH_PARENT
 frame.addView(mainTv)
 var longPressed = false
 val longPressRunnable = Runnable {
-if (hintLabel.isNotEmpty() && onLongTap != null) {
+if (!isGliding && hintLabel.isNotEmpty() && onLongTap != null) {
 longPressed = true
 frame.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
 showKeyPopup(frame, hintLabel)
@@ -727,10 +920,12 @@ MotionEvent.ACTION_UP -> {
 v.isPressed = false
 handler.removeCallbacks(longPressRunnable)
 keyPopup?.dismiss()
+if (!isGliding) {
 if (longPressed && onLongTap != null) {
 onLongTap()
 } else {
 onTap()
+}
 }
 }
 MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
@@ -755,7 +950,7 @@ else -> 17f
 if (label == "⬆" || label == "⇪") setTypeface(null, Typeface.BOLD)
 setTextColor(if (active) cBg else cText)
 background = keyBackground(special, active)
-layoutParams = LinearLayout.LayoutParams(0, dp(47), weight).apply {
+layoutParams = LinearLayout.LayoutParams(0, dp(keyHeightDp), weight).apply {
 setMargins(dp(2), dp(3), dp(2), dp(3))
 }
 setOnClickListener {
