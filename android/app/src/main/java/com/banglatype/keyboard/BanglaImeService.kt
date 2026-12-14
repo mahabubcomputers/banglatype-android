@@ -155,7 +155,6 @@ class BanglaImeService : InputMethodService() {
         root = r
         loadPaletteAndBackground()
 
-        // টপ বার: ক্লিপবোর্ড + প্রিভিউ + ৩টি সাজেশন + ভয়েস মাইক
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -206,15 +205,12 @@ class BanglaImeService : InputMethodService() {
 
         r.addView(bar)
 
-        // ক্লিপবোর্ড প্যানেল
         setupClipboardPanel()
         r.addView(clipboardPanel)
 
-        // ইমোজি প্যানেল
         setupEmojiPanel()
         r.addView(emojiPanel)
 
-        // মূল কিবোর্ড বক্স
         keysBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         r.addView(keysBox)
 
@@ -271,11 +267,11 @@ class BanglaImeService : InputMethodService() {
                 v == InputType.TYPE_TEXT_VARIATION_URI
         }
         return false
-}
-// ==================== ক্লিপবোর্ড ম্যানেজার ====================
-private fun setupClipboardListener() {
-val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-clipboard.addPrimaryClipChangedListener {
+    }
+
+    private fun setupClipboardListener() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.addPrimaryClipChangedListener {
 val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
 if (!text.isNullOrBlank()) {
 clipHistory.remove(text)
@@ -343,7 +339,6 @@ clipboardPanel.visibility = View.GONE
 keysBox.visibility = View.VISIBLE
 }
 }
-// ==================== ইমোজি প্যানেল ====================
 private fun setupEmojiPanel() {
 emojiPanel = LinearLayout(this).apply {
 orientation = LinearLayout.VERTICAL
@@ -405,7 +400,6 @@ emojiPanel.visibility = View.GONE
 keysBox.visibility = View.VISIBLE
 }
 }
-// ==================== ভয়েস টাইপিং ====================
 private fun toggleVoiceTyping() {
 handler.removeCallbacksAndMessages(null)
 if (isListening) {
@@ -475,7 +469,6 @@ if (::micBtn.isInitialized) micBtn.text = "🎤"
 if (::previewView.isInitialized) previewView.text = ""
 }
 }
-// ==================== টাইপিং ও সাজেশন ====================
 private fun onKeySpecTap(spec: KeySpec, forceShift: Boolean = false) {
 handler.removeCallbacksAndMessages(null)
 val ic = currentInputConnection ?: return
@@ -572,7 +565,6 @@ previewView.text = if (isPhoneticMode) engine.buf else ""
 val cands = if (isPhoneticMode && engine.out.isNotEmpty()) dict.lookup(engine.out, candViews.size) else emptyList()
 candViews.forEachIndexed { i, tv -> tv.text = if (i < cands.size) cands[i] else "" }
 }
-// ==================== কিবোর্ড বিল্ডার ====================
 private fun rebuild() {
 if (root == null) return
 keysBox.removeAllViews()
@@ -611,7 +603,6 @@ onLongTap = { onKeySpecTap(spec, forceShift = true) }
 } +
 listOf(gap(0.4f))
 ).toTypedArray()))
-// বড় ও স্পষ্ট ভরাট Shift তীর চিহ্ন (⬆)
 val shiftIcon = if (caps) "⇪" else "⬆"
 keysBox.addView(row(*(
 listOf(simpleKey(shiftIcon, 1.45f, special = true, active = shift || caps) { onShift() }) +
@@ -626,7 +617,6 @@ listOf(backspaceKey(1.45f))
 ).toTypedArray()))
 }
 val isBn = LayoutManager.isBangla(activeLayout)
-// স্পেসবারের দুই পাশের ◀ এবং ▶ তীর চিহ্ন বাদ দিয়ে সরাসরি লেআউটের নাম (যেমন: "ক্লাসিক")
 val spaceLabel = LayoutManager.label(activeLayout)
 val space = simpleKey(spaceLabel, 3.3f) { onSpace() }
 space.setOnLongClickListener {
