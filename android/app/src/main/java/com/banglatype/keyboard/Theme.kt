@@ -14,7 +14,8 @@ data class Palette(
 )
 
 object Themes {
-    val ALL = listOf("dark", "light", "green", "blue", "photo")
+    val IDS = listOf("dark", "light", "green", "blue", "photo")
+    val ALL = IDS
 
     fun label(id: String): String = when (id) {
         "dark" -> "ডার্ক"
