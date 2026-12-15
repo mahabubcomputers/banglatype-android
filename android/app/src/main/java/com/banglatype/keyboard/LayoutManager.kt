@@ -13,12 +13,12 @@ object LayoutManager {
     const val PHONETIC = "phonetic"
     const val ENGLISH = "english"
 
-    val ALL_IDS = listOf(BORNO, JATIYA, BIJOY, PHONETIC, ENGLISH)
+    val ALL_IDS = listOf(BIJOY, JATIYA, BORNO, PHONETIC, ENGLISH)
 
     fun label(id: String): String = when (id) {
-        BORNO -> "বর্ণ"
+        BIJOY -> "ক্লাসিক"
         JATIYA -> "জাতীয়"
-        BIJOY -> "বিজয়"
+        BORNO -> "বর্ণ"
         PHONETIC -> "ফোনেটিক"
         ENGLISH -> "English"
         else -> id
@@ -26,9 +26,16 @@ object LayoutManager {
 
     fun isBangla(id: String): Boolean = id != ENGLISH
 
-    fun nextLayout(current: String): String {
-        val idx = ALL_IDS.indexOf(current)
-        return ALL_IDS[(idx + 1) % ALL_IDS.size]
+    fun isLayoutEnabled(ctx: Context, id: String): Boolean {
+        if (id == ENGLISH) return true
+        val prefs = ctx.getSharedPreferences("banglatype", Context.MODE_PRIVATE)
+        return prefs.getBoolean("enable_layout_$id", true)
+    }
+
+    fun nextLayout(ctx: Context, current: String): String {
+        val enabled = ALL_IDS.filter { isLayoutEnabled(ctx, it) }.ifEmpty { listOf(ENGLISH) }
+        val idx = enabled.indexOf(current)
+        return if (idx == -1) enabled.first() else enabled[(idx + 1) % enabled.size]
     }
 
     private fun defaultRows(id: String): List<List<KeySpec>> = when (id) {
@@ -82,7 +89,7 @@ object LayoutManager {
                 KeySpec("ব", "ভ"), KeySpec("ক", "খ"), KeySpec("ত", "থ"), KeySpec("দ", "ধ")
             ),
             listOf(
-                KeySpec("ৗ", "ঔ"), KeySpec("ো", "ও"), KeySpec("ে", "এ"), KeySpec("র", "\u09CDর"), KeySpec("ন", "ণ"),
+                KeySpec("ৗ", "ঔ"), KeySpec("ো", "ও"), KeySpec("ে", "এ"), KeySpec("ল", "\u09CDল"), KeySpec("ন", "ণ"),
                 KeySpec("স", "ষ"), KeySpec("ম", "শ")
             )
         )
