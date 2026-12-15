@@ -10,24 +10,25 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import java.io.File
 import java.io.FileOutputStream
 
 class MainActivity : Activity() {
 
-    private var status: TextView? = null
+    private var statusBadge: TextView? = null
     private var photoStatus: TextView? = null
+    private lateinit var contentContainer: FrameLayout
     private val PICK_IMAGE_REQ = 1001
     private val MIC_PERM_REQ = 1002
 
@@ -47,221 +48,435 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateStatus()
+    }
+
     private fun buildUi() {
-        val pad = dp(18)
+        val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
+        val isBn = (prefs.getString("app_lang", "bn") ?: "bn") == "bn"
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F4F7F5"))
+            fitsSystemWindows = true
+        }
+
+        // Top Bar
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(18), dp(14), dp(18), dp(12))
+            elevation = 4f
+        }
+        topBar.addView(TextView(this).apply {
+            text = if (isBn) "মুক্ত বাংলা কিবোর্ড" else "Mukto Bangla Keyboard"
+            textSize = 20f
+            setTextColor(Color.parseColor("#006A4E"))
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        topBar.addView(TextView(this).apply {
+            text = if (isBn) "EN" else "বাংলা"
+            textSize = 13f
+            setTextColor(Color.parseColor("#006A4E"))
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = roundBg("#E6F4F1", 16)
+            setOnClickListener {
+                prefs.edit().putString("app_lang", if (isBn) "en" else "bn").apply()
+                recreate()
+            }
+        })
+        root.addView(topBar)
+
+        contentContainer = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        root.addView(contentContainer)
+
+        // Bottom Navigation
+        val bottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.WHITE)
+            elevation = 12f
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        bottomNav.addView(navTab(if (isBn) "হোম ও সেটআপ" else "Home") { showHomeTab() })
+        bottomNav.addView(navTab(if (isBn) "থিম" else "Themes") { showThemesTab() })
+        bottomNav.addView(navTab(if (isBn) "সেটিংস" else "Settings") { showSettingsTab() })
+        root.addView(bottomNav)
+
+        setContentView(root)
+        showHomeTab()
+    }
+
+    private fun updateStatus() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        val enabled = imm.enabledInputMethodList.any { it.packageName == packageName }
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        val selected = current?.startsWith(packageName) == true
+        statusBadge?.apply {
+            text = when {
+                enabled && selected -> "● কিবোর্ড সক্রিয় আছে (ব্যবহারের জন্য প্রস্তুত)"
+                enabled -> "● চালু আছে, এখন ২নং বাটনে চেপে সিলেক্ট করুন"
+                else -> "● নিষ্ক্রিয় (প্রথমে ১নং বাটনে চেপে চালু করুন)"
+            }
+            setTextColor(if (enabled && selected) Color.parseColor("#059669") else Color.parseColor("#D97706"))
+        }
+    }
+
+    private fun showHomeTab() {
+        contentContainer.removeAllViews()
+        val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+            setPadding(dp(16), dp(14), dp(16), dp(24))
         }
 
-        fun titleText(t: String, size: Float = 16f, color: Int = Color.parseColor("#1F2328")) =
-            TextView(this).apply {
-                text = t
-                textSize = size
-                setTextColor(color)
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(0, dp(12), 0, dp(4))
-            }
-
-        fun subText(t: String, color: Int = Color.parseColor("#667085")) =
-            TextView(this).apply {
-                text = t
-                textSize = 13f
-                setTextColor(color)
-                setPadding(0, dp(2), 0, dp(6))
-            }
-
-        fun actionBtn(t: String, bgHex: String? = null, txtHex: String? = null, onClick: () -> Unit) = Button(this).apply {
-            text = t
-            transformationMethod = null
-            if (bgHex != null) setBackgroundColor(Color.parseColor(bgHex))
-            if (txtHex != null) setTextColor(Color.parseColor(txtHex))
-            setOnClickListener { onClick() }
+        // Card 1: 4-Step Setup & Test
+        val setupCard = cardBox()
+        statusBadge = TextView(this).apply {
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(0, 0, 0, dp(10))
         }
+        updateStatus()
+        setupCard.addView(statusBadge)
 
-        box.addView(titleText("মুক্ত বাংলা কিবোর্ড", 26f, Color.parseColor("#006A4E")))
-        box.addView(subText("বর্ণ, জাতীয়, বিজয়, ফোনেটিক, English ও ভয়েস কিবোর্ড"))
-
-
-        status = titleText("স্ট্যাটাস লোড হচ্ছে...", 15f)
-        box.addView(status)
-
-        box.addView(titleText("১. কিবোর্ড চালু ও নির্বাচন করুন"))
-        box.addView(actionBtn("সেটিংস থেকে চালু করুন") {
-            try {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            } catch (e: Exception) {
-                Toast.makeText(this, "সেটিংস খোলা যায়নি", Toast.LENGTH_SHORT).show()
-            }
-        })
-        box.addView(actionBtn("কিবোর্ড হিসেবে বেছে নিন") {
+        val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        btnRow.addView(pillBtn("১. চালু করুন", "#006A4E", "#FFFFFF", 1f) {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }.apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8) })
+        btnRow.addView(pillBtn("২. সিলেক্ট করুন", "#1F2937", "#FFFFFF", 1f) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
+        setupCard.addView(btnRow)
 
-        box.addView(titleText("২. ভয়েস টাইপিং অনুমতি"))
-        box.addView(actionBtn("মাইক্রোফোন পারমিশন দিন (🎤)") {
+        setupCard.addView(pillBtn("🎤 ভয়েস টাইপিং অনুমতি দিন", "#E6F4F1", "#006A4E", 0f) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_PERM_REQ)
             } else {
-                Toast.makeText(this, "মাইক্রোফোন পারমিশন চালু আছে!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "মাইক্রোফোন অনুমতি চালু আছে!", Toast.LENGTH_SHORT).show()
+            }
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
             }
         })
 
-        box.addView(titleText("৩. লিখে পরীক্ষা করুন"))
-        box.addView(EditText(this).apply {
-            hint = "এখানে ট্যাপ করে লিখে বা ভয়েস চেপে পরীক্ষা করুন..."
+        setupCard.addView(EditText(this).apply {
+            hint = "এখানে ট্যাপ করে লিখে পরীক্ষা করুন..."
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
-            minLines = 2
-            gravity = Gravity.TOP
+            background = roundBg("#F3F4F6", 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10)
+            }
         })
+        box.addView(setupCard)
 
+        // Card 2: বাংলা লেখার পদ্ধতি পছন্দ করুন
+        val layoutCard = cardBox()
+        layoutCard.addView(sectionTitle("৩. বাংলা লেখার পদ্ধতি পছন্দ করুন"))
+        layoutCard.addView(subLabel("কিবোর্ডে যে লেআউটগুলো রাখতে চান সেগুলো চালু রাখুন:"))
 
-        box.addView(titleText("৪. নিজের মতো লেআউট সাজান (Layout Editor)"))
-        LayoutManager.ALL_IDS.forEach { layoutId ->
-            box.addView(actionBtn("✏️  ${LayoutManager.label(layoutId)} লেআউট এডিট করুন") {
-                openLayoutEditor(layoutId)
+        val banglaLayouts = listOf(LayoutManager.BIJOY, LayoutManager.JATIYA, LayoutManager.BORNO, LayoutManager.PHONETIC)
+        banglaLayouts.forEach { id ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, dp(6))
+            }
+            row.addView(TextView(this).apply {
+                text = LayoutManager.label(id)
+                textSize = 15f
+                setTextColor(Color.parseColor("#111827"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
+            row.addView(TextView(this).apply {
+                text = "✏️ এডিট"
+                textSize = 12f
+                setTextColor(Color.parseColor("#006A4E"))
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                background = roundBg("#E6F4F1", 10)
+                setOnClickListener { openLayoutEditor(id) }
+            })
+            row.addView(Switch(this).apply {
+                isChecked = prefs.getBoolean("enable_layout_$id", true)
+                setPadding(dp(10), 0, 0, 0)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean("enable_layout_$id", checked).apply()
+                }
+            })
+            layoutCard.addView(row)
         }
-        box.addView(titleText("৫. থিম ও কাস্টম ছবি ব্যাকগ্রাউন্ড"))
+        box.addView(layoutCard)
+
+        // Privacy Card
+        val privCard = cardBox()
+        privCard.addView(sectionTitle("🛡️ আপনার ডাটা ১০০% নিরাপদ"))
+        privCard.addView(subLabel("মুক্ত বাংলা কিবোর্ড আপনার লেখা কোনো পাসওয়ার্ড বা ব্যক্তিগত তথ্য সংগ্রহ করে না। সবকিছু আপনার ফোনেই অফলাইনে সুরক্ষিত থাকে।"))
+        box.addView(privCard)
+
+        contentContainer.addView(ScrollView(this).apply { addView(box) })
+    }
+
+    private fun showThemesTab() {
+        contentContainer.removeAllViews()
         val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val themeButtons = ArrayList<Pair<String, Button>>()
-
-        fun refreshThemes() {
-            val current = prefs.getString("theme", "dark") ?: "dark"
-            themeButtons.forEach { (id, b) -> b.text = (if (id == current) "✔  " else "") + Themes.label(id) }
-            val hasPhoto = File(filesDir, "custom_bg.jpg").exists()
-            photoStatus?.text = if (current == "photo" && hasPhoto) "✔ কাস্টম ছবি থিম চালু আছে" else "গ্যালারি থেকে নিজের ছবি কিবোর্ডে সেট করুন"
-        }
-
-        Themes.IDS.forEach { id ->
-            val p = Themes.palette(id, night)
-            val b = Button(this).apply {
-                transformationMethod = null
-                setBackgroundColor(p.key)
-                setTextColor(p.text)
-                setOnClickListener { prefs.edit().putString("theme", id).apply(); refreshThemes() }
-            }
-            themeButtons.add(id to b)
-            box.addView(b)
-        }
-
-        photoStatus = subText("")
-        box.addView(photoStatus)
-        box.addView(actionBtn("🖼️  গ্যালারি থেকে ছবি বেছে নিন", "#1B1C1E", "#FFFFFF") {
-            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
-                type = "image/*"
-                addCategory(Intent.CATEGORY_OPENABLE)
-            }
-            startActivityForResult(Intent.createChooser(pick, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
-        })
-        refreshThemes()
-
-        box.addView(titleText("ডেভেলপার"))
-        box.addView(subText("Md. Mahabubur Rahman\nmahabubcomputers@gmail.com"))
-
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.WHITE)
-            fitsSystemWindows = true
-            addView(box)
-        }
-        setContentView(scroll)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == PICK_IMAGE_REQ && resultCode == RESULT_OK && data?.data != null) {
-            try {
-                val uri: Uri = data.data!!
-                val inputStream = contentResolver.openInputStream(uri)
-                val original = BitmapFactory.decodeStream(inputStream)
-                inputStream?.close()
-                if (original != null) {
-                    val scaled = Bitmap.createScaledBitmap(original, 720, 480, true)
-                    val outFile = File(filesDir, "custom_bg.jpg")
-                    FileOutputStream(outFile).use { out ->
-                        scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
-                    }
-                    getSharedPreferences("banglatype", Context.MODE_PRIVATE)
-                        .edit().putString("theme", "photo").apply()
-                    photoStatus?.text = "✔ কাস্টম ছবি সেভ হয়েছে! কিবোর্ড খুললেই দেখা যাবে।"
-                    Toast.makeText(this, "কিবোর্ডে ছবি যুক্ত হয়েছে!", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                Toast.makeText(this, "ছবি সেভ করা যায়নি: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun openLayoutEditor(layoutId: String) {
-        val rows = LayoutManager.getLayout(this, layoutId).map { r -> r.map { it.copy() } }
-        val scroll = ScrollView(this)
-        val container = LinearLayout(this).apply {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(16), dp(14), dp(16), dp(24))
         }
 
-        val inputs = ArrayList<Triple<KeySpec, EditText, EditText>>()
+        // Border toggle
+        box.addView(toggleCard("Show key borders (কী বর্ডার)", "বাটনের চারপাশে স্পষ্ট বর্ডার দেখাবে", prefs.getBoolean("show_key_borders", true)) {
+            prefs.edit().putBoolean("show_key_borders", it).apply()
+        })
 
-        rows.forEachIndexed { rIdx, row ->
-            val header = TextView(this).apply {
-                text = "সারি ${rIdx + 1} (মূল অক্ষর  |  Shift অক্ষর)"
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(0, dp(8), 0, dp(4))
-            }
-            container.addView(header)
-
-            row.forEach { spec ->
-                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val etNormal = EditText(this).apply {
-                    setText(spec.normal)
-                    hint = "মূল"
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                val etShift = EditText(this).apply {
-                    setText(spec.shift)
-                    hint = "Shift"
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                line.addView(etNormal)
-                line.addView(etShift)
-                container.addView(line)
-                inputs.add(Triple(spec, etNormal, etShift))
-            }
-        }
-        scroll.addView(container)
-
-        AlertDialog.Builder(this)
-            .setTitle("${LayoutManager.label(layoutId)} লেআউট এডিট")
-            .setView(scroll)
-            .setPositiveButton("সেভ করুন") { _, _ ->
-                inputs.forEach { (spec, etN, etS) ->
-                    spec.normal = etN.text.toString().ifEmpty { spec.normal }
-                    spec.shift = etS.text.toString().ifEmpty { spec.shift }
-                }
-                LayoutManager.saveLayout(this, layoutId, rows)
-                Toast.makeText(this, "লেআউট সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
-            }
-            .setNeutralButton("ডিফল্ট রিসেট") { _, _ ->
-                LayoutManager.resetLayout(this, layoutId)
-                Toast.makeText(this, "আগের ডিফল্ট লেআউটে ফিরে গেছে!", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("বাতিল", null)
-            .show()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        try {
-            val ids = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS) ?: ""
-            val on = ids.contains(packageName)
-            status?.text = if (on) "✔ কিবোর্ড চালু আছে" else "⚠ কিবোর্ড এখনও চালু হয়নি"
-            status?.setTextColor(Color.parseColor(if (on) "#006A4E" else "#B42318"))
-        } catch (e: Exception) {
-            status?.text = "সেটিংস থেকে কিবোর্ড চালু করুন"
-        }
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
+// Custom photo card
+val photoCard = cardBox()
+photoCard.addView(sectionTitle("🖼️ গ্যালারি থেকে কাস্টম ছবি থিম"))
+photoStatus = subLabel("")
+photoCard.addView(photoStatus)
+photoCard.addView(pillBtn("ছবি বেছে নিন", "#006A4E", "#FFFFFF", 0f) {
+val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+type = "image/*"
+addCategory(Intent.CATEGORY_OPENABLE)
+}
+startActivityForResult(Intent.createChooser(pick, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
+})
+box.addView(photoCard)
+// Preset themes
+val themeCard = cardBox()
+themeCard.addView(sectionTitle("🎨 প্রিসেট থিম নির্বাচন করুন"))
+val themeButtons = ArrayList<Pair<String, Button>>()
+fun refreshThemes() {
+val current = prefs.getString("theme", "dark") ?: "dark"
+themeButtons.forEach { (id, b) -> b.text = (if (id == current) "✔  " else "") + Themes.label(id) }
+val hasPhoto = File(filesDir, "custom_bg.jpg").exists()
+photoStatus?.text = if (current == "photo" && hasPhoto) "✔ কাস্টম ছবি থিম চালু আছে" else "নিজের পছন্দমতো ছবি কিবোর্ড ব্যাকগ্রাউন্ডে সেট করুন"
+}
+Themes.IDS.forEach { id ->
+val p = Themes.palette(id, night)
+val b = Button(this).apply {
+transformationMethod = null
+setBackgroundColor(p.key)
+setTextColor(p.text)
+layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+topMargin = dp(6)
+}
+setOnClickListener { prefs.edit().putString("theme", id).apply(); refreshThemes() }
+}
+themeButtons.add(id to b)
+themeCard.addView(b)
+}
+refreshThemes()
+box.addView(themeCard)
+contentContainer.addView(ScrollView(this).apply { addView(box) })
+}
+private fun showSettingsTab() {
+contentContainer.removeAllViews()
+val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
+val root = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+setPadding(dp(16), dp(12), dp(16), dp(12))
+}
+val searchBox = EditText(this).apply {
+hint = "🔍 সেটিংস খুঁজুন / Search settings..."
+setTextColor(Color.BLACK)
+setHintTextColor(Color.GRAY)
+background = roundBg("#FFFFFF", 20)
+setPadding(dp(14), dp(10), dp(14), dp(10))
+}
+root.addView(searchBox)
+val listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+val items = mutableListOf<Pair<String, View>>()
+fun addHeader(t: String) {
+listBox.addView(TextView(this).apply {
+text = t
+textSize = 14f
+setTextColor(Color.parseColor("#006A4E"))
+setTypeface(null, Typeface.BOLD)
+setPadding(dp(4), dp(14), dp(4), dp(6))
+})
+}
+fun addSetting(title: String, desc: String, key: String, def: Boolean) {
+val v = toggleCard(title, desc, prefs.getBoolean(key, def)) {
+prefs.edit().putBoolean(key, it).apply()
+}
+listBox.addView(v)
+items.add("$title $desc".lowercase() to v)
+}
+addHeader("Typing & Suggestions (টাইপিং)")
+addSetting("Bangla predictions", "টাইপ করার সাথে সাথে পূর্ণ শব্দ সাজেশন দেখাবে", "bangla_predictions", true)
+addSetting("Auto capitalization", "ইংরেজি বাক্যের প্রথম অক্ষর বড় হাতের হবে", "auto_caps", true)
+addSetting("Double-space full stop", "পরপর দুইবার স্পেস চাপলে ফুলস্টপ (.) বসবে", "double_space_dot", true)
+addSetting("Key pop-up", "কী চাপলে অক্ষরের বড় প্রিভিউ দেখাবে", "key_popup", true)
+addHeader("Numbers, Symbols & Privacy")
+addSetting("Bangla numbers default", "নাম্বার কি-প্যাডে ১২৩৪৫ ডিফল্ট থাকবে", "bangla_numbers_default", true)
+addSetting("Set দাড়ি (।) as default", "বাংলা মোডে এক চাপেই দাড়ি বসবে", "dari_default", true)
+addSetting("Incognito mode (গোপন মোড)", "নতুন শব্দ ডিকশনারিতে সেভ হবে না", "incognito_mode", false)
+val aboutCard = cardBox()
+aboutCard.addView(sectionTitle("ডেভেলপার পরিচিতি"))
+aboutCard.addView(subLabel("Md. Mahabubur Rahman\nmahabubcomputers@gmail.com\nভার্সন ১.০ • সম্পূর্ণ বিজ্ঞাপনমুক্ত"))
+listBox.addView(aboutCard)
+searchBox.addTextChangedListener(object : TextWatcher {
+override fun afterTextChanged(s: Editable?) {
+val q = s.toString().trim().lowercase()
+items.forEach { (txt, v) -> v.visibility = if (q.isEmpty() || txt.contains(q)) View.VISIBLE else View.GONE }
+}
+override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+})
+root.addView(ScrollView(this).apply {
+layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) }
+addView(listBox)
+})
+contentContainer.addView(root)
+}
+override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+super.onActivityResult(requestCode, resultCode, data)
+if (requestCode == PICK_IMAGE_REQ && resultCode == RESULT_OK && data?.data != null) {
+try {
+val uri: Uri = data.data!!
+val inputStream = contentResolver.openInputStream(uri)
+val original = BitmapFactory.decodeStream(inputStream)
+inputStream?.close()
+if (original != null) {
+val scaled = Bitmap.createScaledBitmap(original, 720, 480, true)
+val outFile = File(filesDir, "custom_bg.jpg")
+FileOutputStream(outFile).use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 85, out) }
+getSharedPreferences("banglatype", Context.MODE_PRIVATE).edit().putString("theme", "photo").apply()
+photoStatus?.text = "✔ কাস্টম ছবি সেভ হয়েছে! কিবোর্ড খুললেই দেখা যাবে।"
+Toast.makeText(this, "কিবোর্ডে ছবি যুক্ত হয়েছে!", Toast.LENGTH_SHORT).show()
+}
+} catch (e: Exception) {
+Toast.makeText(this, "ছবি সেভ করা যায়নি: ${e.message}", Toast.LENGTH_SHORT).show()
+}
+}
+}
+private fun openLayoutEditor(layoutId: String) {
+val rows = LayoutManager.getLayout(this, layoutId).map { r -> r.map { it.copy() } }
+val scroll = ScrollView(this)
+val container = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+setPadding(dp(12), dp(12), dp(12), dp(12))
+}
+rows.forEachIndexed { rIdx, row ->
+container.addView(TextView(this).apply {
+text = "সারি ${rIdx + 1}"
+setTypeface(null, Typeface.BOLD)
+setPadding(0, dp(8), 0, dp(4))
+})
+row.forEach { key ->
+val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+val nEdit = EditText(this).apply {
+setText(key.normal)
+hint = "Normal"
+layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+}
+val sEdit = EditText(this).apply {
+setText(key.shift)
+hint = "Shift"
+layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+}
+nEdit.addTextChangedListener(object : TextWatcher {
+override fun afterTextChanged(s: Editable?) { key.normal = s.toString() }
+override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+})
+sEdit.addTextChangedListener(object : TextWatcher {
+override fun afterTextChanged(s: Editable?) { key.shift = s.toString() }
+override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+})
+line.addView(nEdit)
+line.addView(sEdit)
+container.addView(line)
+}
+}
+scroll.addView(container)
+AlertDialog.Builder(this)
+.setTitle("${LayoutManager.label(layoutId)} লেআউট এডিটর")
+.setView(scroll)
+.setPositiveButton("সেভ করুন") { _, _ ->
+LayoutManager.saveLayout(this, layoutId, rows)
+Toast.makeText(this, "লেআউট সেভ হয়েছে!", Toast.LENGTH_SHORT).show()
+}
+.setNeutralButton("রিসেট") { _, _ ->
+LayoutManager.resetLayout(this, layoutId)
+Toast.makeText(this, "ডিফল্ট লেআউট ফিরিয়ে আনা হয়েছে", Toast.LENGTH_SHORT).show()
+}
+.setNegativeButton("বাতিল", null)
+.show()
+}
+private fun cardBox() = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+background = roundBg("#FFFFFF", 14)
+setPadding(dp(16), dp(14), dp(16), dp(14))
+elevation = 2f
+layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+bottomMargin = dp(12)
+}
+}
+private fun toggleCard(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout {
+val card = cardBox()
+val row = LinearLayout(this).apply {
+orientation = LinearLayout.HORIZONTAL
+gravity = Gravity.CENTER_VERTICAL
+}
+val col = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+}
+col.addView(sectionTitle(title))
+col.addView(subLabel(desc))
+row.addView(col)
+row.addView(Switch(this).apply {
+isChecked = checked
+setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
+})
+card.addView(row)
+return card
+}
+private fun sectionTitle(t: String) = TextView(this).apply {
+text = t
+textSize = 15f
+setTextColor(Color.parseColor("#111827"))
+setTypeface(null, Typeface.BOLD)
+}
+private fun subLabel(t: String) = TextView(this).apply {
+text = t
+textSize = 12f
+setTextColor(Color.parseColor("#6B7280"))
+}
+private fun navTab(t: String, onClick: () -> Unit) = TextView(this).apply {
+text = t
+textSize = 14f
+gravity = Gravity.CENTER
+setTextColor(Color.parseColor("#006A4E"))
+setTypeface(null, Typeface.BOLD)
+setPadding(0, dp(6), 0, dp(6))
+layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+setOnClickListener { onClick() }
+}
+private fun pillBtn(t: String, bg: String, fg: String, weight: Float, onClick: () -> Unit) = Button(this).apply {
+text = t
+transformationMethod = null
+setTextColor(Color.parseColor(fg))
+background = roundBg(bg, 10)
+if (weight > 0f) layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+setOnClickListener { onClick() }
+}
+private fun roundBg(hex: String, radiusDp: Int) = GradientDrawable().apply {
+setColor(Color.parseColor(hex))
+cornerRadius = dp(radiusDp).toFloat()
+}
+private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
