@@ -45,12 +45,10 @@ class BanglaImeService : InputMethodService() {
     private var lastShiftTap = 0L
     private var isListening = false
 
-    // Stylish Font Mode
     private var fontBarVisible = false
     private var activeFontIndex = 0
     private val fontLabels = listOf("Normal", "𝔐𝔢𝔡𝔦𝔢𝔳𝔞𝔩", "🄶🅄🄼🄼🅈", "𝓁𝒾𝓁𝒶𝒸", "U̲n̲d̲e̲r̲l̲i̲n̲e̲", "𝕲𝖔𝖙𝖍𝖎𝖈", "Ⓒⓘⓡⓒⓛⓔⓓ")
 
-    // Settings flags
     private var showKeyBorders = true
     private var banglaPredictions = true
     private var doubleSpaceDot = true
@@ -187,7 +185,6 @@ class BanglaImeService : InputMethodService() {
         }
         r.addView(mainWrapper)
 
-        // Top Bar
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -232,7 +229,6 @@ class BanglaImeService : InputMethodService() {
         }
         bar.addView(suggestionRow)
 
-        // Stylish Font Bar (Hidden by default)
         setupFontScrollBar()
         bar.addView(fontScrollBar)
 
@@ -260,8 +256,8 @@ class BanglaImeService : InputMethodService() {
                         isGliding = false
                         glideBuffer.clear()
                         lastGlidedChar = ""
-val hit = findKeyAt(ev.x.toInt(), ev.y.toInt())
-if (hit != null) {
+                        val hit = findKeyAt(ev.x.toInt(), ev.y.toInt())
+                if (hit != null) {
 lastGlidedChar = hit
 glideBuffer.append(hit)
 }
@@ -297,213 +293,231 @@ rebuild()
 refreshSuggestions()
 return r
 }
-private fun setupFontScrollBar() {
-fontScrollBar = HorizontalScrollView(this).apply {
-visibility = View.GONE
-isHorizontalScrollBarEnabled = false
-layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-}
-val row = LinearLayout(this).apply {
-orientation = LinearLayout.HORIZONTAL
-gravity = Gravity.CENTER_VERTICAL
-}
-fontLabels.forEachIndexed { index, label ->
-val chip = TextView(this).apply {
-text = label
-textSize = 13f
-setTextColor(if (index == activeFontIndex) Color.BLACK else cText)
-background = GradientDrawable().apply {
-cornerRadius = dp(12).toFloat()
-setColor(if (index == activeFontIndex) cAccent else cSpecial)
-}
-setPadding(dp(10), dp(4), dp(10), dp(4))
-layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-setMargins(dp(3), 0, dp(3), 0)
-}
-setOnClickListener {
-activeFontIndex = index
-for (i in 0 until row.childCount) {
-val tv = row.getChildAt(i) as TextView
-tv.setTextColor(if (i == activeFontIndex) Color.BLACK else cText)
-(tv.background as GradientDrawable).setColor(if (i == activeFontIndex) cAccent else cSpecial)
-}
-rebuild()
-}
-}
-row.addView(chip)
-}
-fontScrollBar.addView(row)
-}
-private fun toggleFontBar() {
-fontBarVisible = !fontBarVisible
-fontScrollBar.visibility = if (fontBarVisible) View.VISIBLE else View.GONE
-suggestionRow.visibility = if (fontBarVisible) View.GONE else View.VISIBLE
-}
-private fun applyStylishFont(text: String): String {
-if (activeFontIndex == 0) return text
-val base = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-val maps = listOf(
-"",
-"𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷",
-"🄰🄱🄲🄳🄴🄵🄶🄷🄸𝔍𝄺🄻🄼🄽🄾🄿𝅀🅁🅂🅃🅄🅅🅆𝅇𝅈𝅉🄰🄱🄲🄳🄴🄵🄶🄷🄸𝔍𝄺🄻🄼🄽🄾🄿𝅀🅁🅂🅃🅄🅅🅆𝅇𝅈𝅉",
-"𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
-"",
-"𝕬𝕭𝕮𝕯𝕰𝕱𝕲𝕳𝕴𝕵𝕶𝕷𝕸𝕹𝕺𝕻𝕼𝕽𝕾𝕿𝖀𝖁𝖂𝖃𝖄𝖅𝖆𝖇𝖈𝖉𝖊𝖋𝖌𝖍𝖎𝖏𝖐𝖑𝖒𝖓𝖔𝖕𝖖𝖗𝖘𝖙𝖚𝖛𝖜𝖝𝖞𝖟",
-"ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ"
-)
-if (activeFontIndex == 4) {
-return text.map { if (it != ' ') "$it\u0332" else " " }.joinToString("")
-}
-val target = maps[activeFontIndex].codePoints().toArray()
-val sb = StringBuilder()
-for (ch in text) {
-val idx = base.indexOf(ch)
-if (idx != -1 && idx < target.size) sb.appendCodePoint(target[idx]) else sb.append(ch)
-}
-return sb.toString()
-}
-private fun createTopToolBtn(icon: String, onClick: () -> Unit): TextView = TextView(this).apply {
-text = icon
-textSize = if (icon == "Aa") 14f else 15f
-setTextColor(cText)
-if (icon == "Aa") setTypeface(null, Typeface.BOLD)
-gravity = Gravity.CENTER
-layoutParams = LinearLayout.LayoutParams(dp(30), dp(38))
-setOnClickListener {
-performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-onClick()
-}
-}
-private fun cycleOneHandedMode() {
-oneHandedMode = (oneHandedMode + 1) % 3
-getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("one_handed_mode", oneHandedMode).apply()
-applyOneHandedLayout()
-}
-private fun applyOneHandedLayout() {
-if (!::mainWrapper.isInitialized) return
-val screenWidth = resources.displayMetrics.widthPixels
-val params = mainWrapper.layoutParams as LinearLayout.LayoutParams
-when (oneHandedMode) {
-1 -> { params.width = (screenWidth * 0.82f).toInt(); params.gravity = Gravity.END }
-2 -> { params.width = (screenWidth * 0.82f).toInt(); params.gravity = Gravity.START }
-else -> { params.width = ViewGroup.LayoutParams.MATCH_PARENT; params.gravity = Gravity.CENTER_HORIZONTAL }
-}
-mainWrapper.layoutParams = params
-keysBox.post { mapKeyHitBoxes() }
-}
-private fun cycleKeyboardHeight() {
-keyHeightDp = when (keyHeightDp) { 47 -> 54; 54 -> 41; else -> 47 }
-getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("key_height_dp", keyHeightDp).apply()
-rebuild()
-}
-private fun mapKeyHitBoxes() {
-keyHitBoxes.clear()
-for (i in 0 until keysBox.childCount) {
-val rowView = keysBox.getChildAt(i) as? LinearLayout ?: continue
-for (j in 0 until rowView.childCount) {
-val cell = rowView.getChildAt(j)
-val tagText = cell.tag as? String ?: continue
-keyHitBoxes.add(Rect(cell.left + rowView.left, cell.top + rowView.top, cell.right + rowView.left, cell.bottom + rowView.top) to tagText)
-}
-}
-}
-private fun findKeyAt(x: Int, y: Int): String? {
-for ((rect, char) in keyHitBoxes) if (rect.contains(x, y)) return char
-return null
-}
-private fun finishGlideGesture(swipedText: String) {
-val ic = currentInputConnection ?: return
-previewView.text = ""
-if (isPhoneticMode) {
-for (ch in swipedText) engine.feed(ch)
-ic.finishComposingText()
-val result = engine.out.ifEmpty { swipedText }
-ic.commitText("$result ", 1)
-if (!incognitoMode) { dict.learn(result); smartPredictor.addUserWord(result) }
-lastCommittedWord = result
-engine.reset()
-} else {
-val matches = dict.lookup(swipedText.take(2), 3)
-val bestWord = applyStylishFont(matches.firstOrNull() ?: swipedText)
-ic.commitText("$bestWord ", 1)
-if (!incognitoMode) { dict.learn(bestWord); smartPredictor.addUserWord(bestWord) }
-lastCommittedWord = bestWord
-}
-val nextCands = smartPredictor.predictNextWords(lastCommittedWord)
-candViews.forEachIndexed { i, tv -> tv.text = if (i < nextCands.size) nextCands[i] else "" }
-}
-override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
-super.onStartInputView(info, restarting)
-handler.removeCallbacksAndMessages(null)
-keyPopup?.dismiss()
-engine.reset()
-loadPaletteAndBackground()
-isClipboardVisible = false
-isEmojiVisible = false
-if (::clipboardPanel.isInitialized) clipboardPanel.visibility = View.GONE
-if (::emojiPanel.isInitialized) emojiPanel.visibility = View.GONE
-if (::keysBox.isInitialized) keysBox.visibility = View.VISIBLE
-plain = isPlainField(info)
-if (!restarting) { shift = false; caps = false; symbols = false }
-applyOneHandedLayout()
-rebuild()
-refreshSuggestions()
-}
-override fun onFinishInputView(finishingInput: Boolean) {
-handler.removeCallbacksAndMessages(null)
-keyPopup?.dismiss()
-stopVoiceTyping()
-commitWord(learn = false)
-dict.save()
-super.onFinishInputView(finishingInput)
-}
-override fun onDestroy() {
-handler.removeCallbacksAndMessages(null)
-keyPopup?.dismiss()
-speechRecognizer?.destroy()
-dict.save()
-super.onDestroy()
-}
-private fun isPlainField(info: EditorInfo?): Boolean {
-if (info == null) return false
-val cls = info.inputType and InputType.TYPE_MASK_CLASS
-if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) return true
-if (cls == InputType.TYPE_CLASS_TEXT) {
-val v = info.inputType and InputType.TYPE_MASK_VARIATION
-return v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-v == InputType.TYPE_TEXT_VARIATION_URI
-}
-return false
-}
-private fun setupClipboardListener() {
-val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-clipboard.addPrimaryClipChangedListener {
-if (incognitoMode) return@addPrimaryClipChangedListener
-val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-if (!text.isNullOrBlank()) {
-clipHistory.remove(text)
-clipHistory.add(0, text)
-if (clipHistory.size > 20) clipHistory.removeAt(clipHistory.lastIndex)
-}
-}
-}
-private fun setupClipboardPanel() {
-clipboardList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
-clipboardPanel = ScrollView(this).apply {
-layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220))
-visibility = View.GONE
-addView(clipboardList)
-}
-}
-private fun toggleClipboardPanel() {
-isClipboardVisible = !isClipboardVisible
-isEmojiVisible = false
-emojiPanel.visibility = View.GONE
-if (isClipboardVisible) {
-clipboardList.removeAllViews()
-clipboardList.addView(TextView(this).apply {
-text = "📋 ক্লিপবোর্ড হিস্ট্রি (ট্যাপ করে পেস্ট করুন)"
+    ### অংশ ২ (ঠিক নিচে পেস্ট করবেন — একদম শেষ পর্যন্ত):
+```kotlin
+    private fun setupFontScrollBar() {
+        fontScrollBar = HorizontalScrollView(this).apply {
+            visibility = View.GONE
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fontLabels.forEachIndexed { index, label ->
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 13f
+                setTextColor(if (index == activeFontIndex) Color.BLACK else cText)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(if (index == activeFontIndex) cAccent else cSpecial)
+                }
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(dp(3), 0, dp(3), 0)
+                }
+                setOnClickListener {
+                    activeFontIndex = index
+                    for (i in 0 until row.childCount) {
+                        val tv = row.getChildAt(i) as TextView
+                        tv.setTextColor(if (i == activeFontIndex) Color.BLACK else cText)
+                        (tv.background as GradientDrawable).setColor(if (i == activeFontIndex) cAccent else cSpecial)
+                    }
+                    rebuild()
+                }
+            }
+            row.addView(chip)
+        }
+        fontScrollBar.addView(row)
+    }
+
+    private fun toggleFontBar() {
+        fontBarVisible = !fontBarVisible
+        fontScrollBar.visibility = if (fontBarVisible) View.VISIBLE else View.GONE
+        suggestionRow.visibility = if (fontBarVisible) View.GONE else View.VISIBLE
+    }
+
+    private fun applyStylishFont(text: String): String {
+        if (activeFontIndex == 0) return text
+        val base = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+        val maps = listOf(
+            "",
+            "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷",
+            "🄰🄱🄲🄳🄴🄵🄶🄷🄸𝔍𝄺🄻🄼🄽🄾🄿𝅀🅁🅂🅃🅄🅅🅆𝅇𝅈𝅉🄰🄱🄲🄳🄴🄵🄶🄷🄸𝔍𝄺🄻🄼🄽🄾🄿𝅀🅁🅂🅃🅄🅅🅆𝅇𝅈𝅉",
+            "𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏",
+            "",
+            "𝕬𝕭𝕮𝕯𝕰𝕱𝕲𝕳𝕴𝕵𝕶𝕷𝕸𝕹𝕺𝕻𝕼𝕽𝕾𝕿𝖀𝖁𝖂𝖃𝖄𝖅𝖆𝖇𝖈𝖉𝖊𝖋𝖌𝖍𝖎𝖏𝖐𝖑𝖒𝖓𝖔𝖕𝖖𝖗𝖘𝖙𝖚𝖛𝖜𝖝𝖞𝖟",
+            "ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ"
+        )
+        if (activeFontIndex == 4) {
+            return text.map { if (it != ' ') "$it\u0332" else " " }.joinToString("")
+        }
+        val target = maps[activeFontIndex].codePoints().toArray()
+        val sb = StringBuilder()
+        for (ch in text) {
+            val idx = base.indexOf(ch)
+            if (idx != -1 && idx < target.size) sb.appendCodePoint(target[idx]) else sb.append(ch)
+        }
+        return sb.toString()
+    }
+
+    private fun createTopToolBtn(icon: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = icon
+        textSize = if (icon == "Aa") 14f else 15f
+        setTextColor(cText)
+        if (icon == "Aa") setTypeface(null, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        layoutParams = LinearLayout.LayoutParams(dp(30), dp(38))
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onClick()
+        }
+    }
+
+    private fun cycleOneHandedMode() {
+        oneHandedMode = (oneHandedMode + 1) % 3
+        getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("one_handed_mode", oneHandedMode).apply()
+        applyOneHandedLayout()
+    }
+
+    private fun applyOneHandedLayout() {
+        if (!::mainWrapper.isInitialized) return
+        val screenWidth = resources.displayMetrics.widthPixels
+        val params = mainWrapper.layoutParams as LinearLayout.LayoutParams
+        when (oneHandedMode) {
+            1 -> { params.width = (screenWidth * 0.82f).toInt(); params.gravity = Gravity.END }
+            2 -> { params.width = (screenWidth * 0.82f).toInt(); params.gravity = Gravity.START }
+            else -> { params.width = ViewGroup.LayoutParams.MATCH_PARENT; params.gravity = Gravity.CENTER_HORIZONTAL }
+        }
+        mainWrapper.layoutParams = params
+        keysBox.post { mapKeyHitBoxes() }
+    }
+
+    private fun cycleKeyboardHeight() {
+        keyHeightDp = when (keyHeightDp) { 47 -> 54; 54 -> 41; else -> 47 }
+        getSharedPreferences("banglatype", MODE_PRIVATE).edit().putInt("key_height_dp", keyHeightDp).apply()
+        rebuild()
+    }
+
+    private fun mapKeyHitBoxes() {
+        keyHitBoxes.clear()
+        for (i in 0 until keysBox.childCount) {
+            val rowView = keysBox.getChildAt(i) as? LinearLayout ?: continue
+            for (j in 0 until rowView.childCount) {
+                val cell = rowView.getChildAt(j)
+                val tagText = cell.tag as? String ?: continue
+                keyHitBoxes.add(Rect(cell.left + rowView.left, cell.top + rowView.top, cell.right + rowView.left, cell.bottom + rowView.top) to tagText)
+            }
+        }
+    }
+
+    private fun findKeyAt(x: Int, y: Int): String? {
+        for ((rect, char) in keyHitBoxes) if (rect.contains(x, y)) return char
+        return null
+    }
+
+    private fun finishGlideGesture(swipedText: String) {
+        val ic = currentInputConnection ?: return
+        previewView.text = ""
+        if (isPhoneticMode) {
+            for (ch in swipedText) engine.feed(ch)
+            ic.finishComposingText()
+            val result = engine.out.ifEmpty { swipedText }
+            ic.commitText("$result ", 1)
+            if (!incognitoMode) { dict.learn(result); smartPredictor.addUserWord(result) }
+            lastCommittedWord = result
+            engine.reset()
+        } else {
+            val matches = dict.lookup(swipedText.take(2), 3)
+            val bestWord = applyStylishFont(matches.firstOrNull() ?: swipedText)
+            ic.commitText("$bestWord ", 1)
+            if (!incognitoMode) { dict.learn(bestWord); smartPredictor.addUserWord(bestWord) }
+            lastCommittedWord = bestWord
+        }
+        val nextCands = smartPredictor.predictNextWords(lastCommittedWord)
+        candViews.forEachIndexed { i, tv -> tv.text = if (i < nextCands.size) nextCands[i] else "" }
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
+        engine.reset()
+        loadPaletteAndBackground()
+        isClipboardVisible = false
+        isEmojiVisible = false
+        if (::clipboardPanel.isInitialized) clipboardPanel.visibility = View.GONE
+        if (::emojiPanel.isInitialized) emojiPanel.visibility = View.GONE
+        if (::keysBox.isInitialized) keysBox.visibility = View.VISIBLE
+        plain = isPlainField(info)
+        if (!restarting) { shift = false; caps = false; symbols = false }
+        applyOneHandedLayout()
+        rebuild()
+        refreshSuggestions()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
+        stopVoiceTyping()
+        commitWord(learn = false)
+        dict.save()
+        super.onFinishInputView(finishingInput)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        keyPopup?.dismiss()
+        speechRecognizer?.destroy()
+        dict.save()
+        super.onDestroy()
+    }
+
+    private fun isPlainField(info: EditorInfo?): Boolean {
+        if (info == null) return false
+        val cls = info.inputType and InputType.TYPE_MASK_CLASS
+        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) return true
+        if (cls == InputType.TYPE_CLASS_TEXT) {
+            val v = info.inputType and InputType.TYPE_MASK_VARIATION
+            return v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                v == InputType.TYPE_TEXT_VARIATION_URI
+        }
+        return false
+    }
+
+    private fun setupClipboardListener() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.addPrimaryClipChangedListener {
+            if (incognitoMode) return@addPrimaryClipChangedListener
+            val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+            if (!text.isNullOrBlank()) {
+                clipHistory.remove(text)
+                clipHistory.add(0, text)
+                if (clipHistory.size > 20) clipHistory.removeAt(clipHistory.lastIndex)
+            }
+        }
+    }
+
+    private fun setupClipboardPanel() {
+        clipboardList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)) }
+        clipboardPanel = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220))
+            visibility = View.GONE
+            addView(clipboardList)
+        }
+    }
+
+    private fun toggleClipboardPanel() {
+        isClipboardVisible = !isClipboardVisible
+        isEmojiVisible = false
+        emojiPanel.visibility = View.GONE
+        if (isClipboardVisible) {
+            clipboardList.removeAllViews()
+            clipboardList.addView(TextView(this).apply {
+                text = "📋 ক্লিপবোর্ড হিস্ট্রি (ট্যাপ করে পেস্ট করুন)"
 setTextColor(cHint); textSize = 13f; setPadding(dp(4), dp(2), dp(4), dp(8))
 })
 if (clipHistory.isEmpty()) {
@@ -760,7 +774,6 @@ previewView.text = if (isPhoneticMode) engine.buf else ""
 val cands = if (isPhoneticMode && engine.out.isNotEmpty() && banglaPredictions) dict.lookup(engine.out, candViews.size) else emptyList()
 candViews.forEachIndexed { i, tv -> tv.text = if (i < cands.size) cands[i] else "" }
 }
-// হুবহু অভ্র স্টাইলের চওড়া তীর চিহ্ন (Shift Off / Shift On / Enter)
 private fun createAvroArrowDrawable(type: String, color: Int): Drawable {
 return object : Drawable() {
 private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -836,7 +849,6 @@ if (root == null) return
 keysBox.removeAllViews()
 val isBn = LayoutManager.isBangla(activeLayout)
 if (symbols) {
-// Calculator-style Numpad + Bangla/English Digit Toggle
 val numRow1 = if (banglaDigits) listOf("১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০")
 else listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 keysBox.addView(rowList(numRow1.map { ch -> simpleKey(ch) { onSymbol(ch) } }))
