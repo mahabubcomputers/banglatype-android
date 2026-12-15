@@ -1,0 +1,25 @@
+name: Auto Create Keyboard Files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-files:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Python Setup Script
+        run: python3 install_updates.py
+
+      - name: Commit and Push Generated Files
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add .
+          git commit -m "Auto-generated Mukto Bangla Keyboard files" || echo "No changes"
+          git push
