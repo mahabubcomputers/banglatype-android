@@ -7,7 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
-import androidx.core.content.FileProvider
+
 import java.io.File
 import java.io.FileOutputStream
 
@@ -60,7 +60,7 @@ object TextStickerHelper {
         val bmp = renderBitmap(text, style, tf, 512)
         FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.WEBP, 90, it) }
         bmp.recycle()
-        val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        val uri: Uri = Uri.parse("content://${ctx.packageName}.fileprovider/mukto_sticker.webp")
         val desc = ClipDescription("Mukto Text Sticker", arrayOf("image/webp"))
         return ic.commitContent(InputContentInfo(uri, desc, null), InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
     }
