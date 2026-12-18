@@ -228,58 +228,68 @@ class MainActivity : Activity() {
     private fun showThemesTab() {
         contentContainer.removeAllViews()
         val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(24))
+            setPadding(dp(14), dp(12), dp(14), dp(24))
         }
+        box.addView(toggleCard(
+            "Show key borders (কী বর্ডার)",
+            "বাটনের চারপাশে স্পষ্ট বর্ডার দেখাবে",
+            prefs.getBoolean("show_key_borders", true)
+        ) { prefs.edit().putBoolean("show_key_borders", it).apply() })
 
-        // Border toggle
-        box.addView(toggleCard("Show key borders (কী বর্ডার)", "বাটনের চারপাশে স্পষ্ট বর্ডার দেখাবে", prefs.getBoolean("show_key_borders", true)) {
-            prefs.edit().putBoolean("show_key_borders", it).apply()
-        })
+        val addCard = cardBox().apply {
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius = dp(14).toFloat()
+                setStroke(dp(2), Color.parseColor("#006A4E"), dp(6).toFloat(), dp(4).toFloat())
+            }
+            setOnClickListener {
+                val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                startActivityForResult(Intent.createChooser(pick, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
+            }
+        }
+        addCard.addView(sectionTitle("+ Add Photo (গ্যালারি থেকে ছবি দিন)"))
+        photoStatus = subLabel(
+            if (prefs.getString("theme", "dark") == "photo") "✔ কাস্টম ছবি/গ্যালারি থিম চালু আছে"
+            else "নিজের ছবি কিবোর্ড ব্যাকগ্রাউন্ডে সেট করুন"
+        )
+        addCard.addView(photoStatus)
+        box.addView(addCard)
 
-// Custom photo card
-val photoCard = cardBox()
-photoCard.addView(sectionTitle("🖼️ গ্যালারি থেকে কাস্টম ছবি থিম"))
-photoStatus = subLabel("")
-photoCard.addView(photoStatus)
-photoCard.addView(pillBtn("ছবি বেছে নিন", "#006A4E", "#FFFFFF", 0f) {
-val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
-type = "image/*"
-addCategory(Intent.CATEGORY_OPENABLE)
-}
-startActivityForResult(Intent.createChooser(pick, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
-})
-box.addView(photoCard)
-// Preset themes
-val themeCard = cardBox()
-themeCard.addView(sectionTitle("🎨 প্রিসেট থিম নির্বাচন করুন"))
-val themeButtons = ArrayList<Pair<String, Button>>()
-fun refreshThemes() {
-val current = prefs.getString("theme", "dark") ?: "dark"
-themeButtons.forEach { (id, b) -> b.text = (if (id == current) "✔  " else "") + Themes.label(id) }
-val hasPhoto = File(filesDir, "custom_bg.jpg").exists()
-photoStatus?.text = if (current == "photo" && hasPhoto) "✔ কাস্টম ছবি থিম চালু আছে" else "নিজের পছন্দমতো ছবি কিবোর্ড ব্যাকগ্রাউন্ডে সেট করুন"
-}
-Themes.IDS.forEach { id ->
-val p = Themes.palette(id, night)
-val b = Button(this).apply {
-transformationMethod = null
-setBackgroundColor(p.key)
-setTextColor(p.text)
-layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-topMargin = dp(6)
-}
-setOnClickListener { prefs.edit().putString("theme", id).apply(); refreshThemes() }
-}
-themeButtons.add(id to b)
-themeCard.addView(b)
-}
-refreshThemes()
-box.addView(themeCard)
-contentContainer.addView(ScrollView(this).apply { addView(box) })
-}
+        val selectedId = prefs.getString("gallery_theme_id", "") ?: ""
+        ThemeGallery.CATEGORIES.forEach { cat ->
+            box.addView(sectionTitle(cat).apply { setPadding(dp(2), dp(10), 0, dp(6)) })
+            val items = ThemeGallery.ALL.filter { it.category == cat }
+            items.chunked(3).forEach { rowItems ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (i in 0 until 3) {
+                    val item = rowItems.getOrNull(i)
+                    val tile = TextView(this).apply {
+                        text = if (item == null) "" else if (item.id == selectedId) "✓" else item.label
+                        textSize = if (item?.id == selectedId) 22f else 13f
+                        gravity = Gravity.CENTER
+                        setTextColor(if (item?.id == "def_light" || item?.id == "col_ice" || item?.id == "col_rose" || item?.id == "eff_sky") Color.BLACK else Color.WHITE)
+                        if (item != null) {
+                            background = ThemeGallery.cardDrawable(item, dp(12).toFloat())
+                            setOnClickListener {
+                                ThemeGallery.applyTheme(this@MainActivity, item)
+                                showThemesTab()
+                            }
+                        }
+                        layoutParams = LinearLayout.LayoutParams(0, dp(72), 1f).apply {
+                            setMargins(dp(3), dp(3), dp(3), dp(3))
+                        }
+                    }
+                    row.addView(tile)
+                }
+                box.addView(row)
+            }
+        }
+        contentContainer.addView(ScrollView(this).apply { addView(box) })
+    }
+
 private fun showSettingsTab() {
 contentContainer.removeAllViews()
 val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
