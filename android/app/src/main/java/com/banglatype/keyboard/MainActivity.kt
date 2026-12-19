@@ -105,7 +105,57 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(10), dp(8), dp(10))
         }
         bottomNav.addView(navTab(if (isBn) "হোম ও সেটআপ" else "Home") { showHomeTab() })
-        bottomNav.addView(navTab(if (isBn) "থিম" else "Themes") { showThemesTab() })
+        bottomNav.addView(navTab(if (isBn) "থিম" else "Themes") { private fun showThemesTab() {
+        contentContainer.removeAllViews()
+        val prefs = getSharedPreferences("banglatype", Context.MODE_PRIVATE)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(24)) }
+        box.addView(sectionTitle("তৈরি করা থিমগুলো"))
+        box.addView(cardBox().apply {
+            setBackgroundColor(Color.parseColor("#E5E7EB")); gravity = Gravity.CENTER; minimumHeight = dp(96)
+            addView(TextView(this@MainActivity).apply { text = "+\nথিম তৈরি করুন"; textSize = 15f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#111827")) })
+            setOnClickListener {
+                ThemeCreatorDialog.show(this@MainActivity, {
+                    startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }, "ছবি বেছে নিন"), PICK_IMAGE_REQ)
+                }) { showThemesTab() }
+            }
+        })
+        val selectedId = prefs.getString("gallery_theme_id", "") ?: ""
+        listOf("কালার থিম", "আরও থিম", "Landscapes").forEach { sec ->
+            box.addView(sectionTitle(sec).apply { setPadding(0, dp(12), 0, dp(6)) })
+            ThemeGallery.ALL.filter { it.section == sec }.chunked(2).forEach { pair ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (i in 0 until 2) {
+                    val item = pair.getOrNull(i)
+                    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(8)) } }
+                    if (item != null) {
+                        val card = FrameLayout(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(-1, dp(96))
+                            background = if (item.scene.isNotEmpty()) android.graphics.drawable.BitmapDrawable(resources, ThemeRenderer.renderScene(item.scene, 360, 200))
+                                         else GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(item.bg) }
+                            setOnClickListener { ThemeRenderer.applyGalleryTheme(this@MainActivity, item); showThemesTab() }
+                        }
+                        if (item.scene.isEmpty()) {
+                            card.addView(TextView(this).apply {
+                                text = "y   u   i   o   p\ng   h   j   k   l"; textSize = 11f; gravity = Gravity.CENTER
+                                setTextColor(item.text); rotation = -24f
+                                background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(item.key) }
+                                setPadding(dp(12), dp(8), dp(12), dp(8))
+                            })
+                        }
+                        col.addView(card)
+                        col.addView(TextView(this).apply {
+                            text = (if (item.id == selectedId) "✓ " else "") + item.title
+                            textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.parseColor("#111827")); setPadding(0, dp(4), 0, 0)
+                        })
+                    }
+                    row.addView(col)
+                }
+                box.addView(row)
+            }
+        }
+        contentContainer.addView(ScrollView(this).apply { addView(box) })
+    }
+ })
         bottomNav.addView(navTab(if (isBn) "সেটিংস" else "Settings") { showSettingsTab() })
         root.addView(bottomNav)
 
