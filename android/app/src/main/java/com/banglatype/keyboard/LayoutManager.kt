@@ -17,7 +17,7 @@ object LayoutManager {
     const val BIJOY = "bijoy"
     const val PHONETIC = "phonetic"
     const val ENGLISH = "english"
-    private const val LAYOUT_VERSION = 2
+    private const val LAYOUT_VERSION = 3
 
     val ALL_IDS = listOf(BIJOY, JATIYA, BORNO, PHONETIC, ENGLISH)
 
@@ -68,31 +68,37 @@ object LayoutManager {
             KeySpec("৬", "6"), KeySpec("৭", "7"), KeySpec("৮", "8"), KeySpec("৯", "9"), KeySpec("০", "0")
         ),
         listOf(
-            KeySpec("ঙ", "ং", "ঁ", "ঃ"), KeySpec("য", "য়"), KeySpec("ড", "ঢ"), KeySpec("প", "ফ"), KeySpec("ট", "ঠ"),
-            KeySpec("চ", "ছ"), KeySpec("জ", "ঝ"), KeySpec("হ", "ঞ"), KeySpec("গ", "ঘ"), KeySpec("ড়", "ঢ়")
+            KeySpec("ঙ", "ং", "ং"), KeySpec("য", "য়", "য়"), KeySpec("ড", "ঢ", "ঢ"),
+            KeySpec("প", "ফ", "ফ"), KeySpec("ট", "ঠ", "ঠ"), KeySpec("চ", "ছ", "ছ"),
+            KeySpec("জ", "ঝ", "ঝ"), KeySpec("হ", "ঞ", "ঞ"), KeySpec("গ", "ঘ", "ঘ"),
+            KeySpec("ড়", "ঢ়", "ঢ়")
         ),
         listOf(
-            KeySpec("ৃ", "ঋ"), KeySpec("ু", "ূ", "উ", "ঊ"), KeySpec("ি", "ী", "ই", "ঈ"), KeySpec("া", "আ", "আ", "ঁ"), KeySpec("্", "অ"),
-            KeySpec("ব", "ভ"), KeySpec("ক", "খ"), KeySpec("ত", "থ"), KeySpec("দ", "ধ")
+            KeySpec("ৃ", "র্", "ঋ"), KeySpec("ু", "ূ", "উ", "ঊ"), KeySpec("ি", "ী", "ই", "ঈ"),
+            KeySpec("া", "অ", "আ"), KeySpec("্", "ঁ"), KeySpec("ব", "ভ", "ভ"),
+            KeySpec("ক", "খ", "খ"), KeySpec("ত", "থ", "থ", "ৎ"), KeySpec("দ", "ধ", "ধ", "ঃ")
         ),
         listOf(
-            KeySpec("ো", "ৌ", "ও", "ঔ"), KeySpec("ে", "ৈ", "এ", "ঐ"), KeySpec("র", "\u09CDর", "ল", "\u09CDল"),
-            KeySpec("ন", "ণ"), KeySpec("স", "ষ"), KeySpec("ম", "শ"), KeySpec("ৎ", "ঃ", "ঁ", "ঁ")
+            KeySpec("্র", "্য", "্য", "্র্য"), KeySpec("ো", "ৌ", "ও", "ঔ"), KeySpec("ে", "ৈ", "এ", "ঐ"),
+            KeySpec("র", "ল", "ল"), KeySpec("ন", "ণ", "ণ"), KeySpec("স", "ষ", "ষ"),
+            KeySpec("ম", "শ", "শ")
         )
     )
 
     private fun bijoyRows(): List<List<KeySpec>> = listOf(
         listOf(
             KeySpec("১", "!"), KeySpec("২", "@"), KeySpec("৩", "#"), KeySpec("৪", "৳"), KeySpec("৫", "%"),
-            KeySpec("৬", "^"), KeySpec("৭", "&", "ঁ", "ঁ"), KeySpec("৮", "*"), KeySpec("৯", "("), KeySpec("০", ")")
+            KeySpec("৬", "^"), KeySpec("৭", "&"), KeySpec("৮", "*"), KeySpec("৯", "("), KeySpec("০", ")")
         ),
         listOf(
-            KeySpec("ঙ", "ং", "ঁ", "ঃ"), KeySpec("য", "\u09CDয"), KeySpec("ড", "ঢ"), KeySpec("প", "ফ"), KeySpec("ট", "ঠ"),
-            KeySpec("চ", "ছ"), KeySpec("জ", "ঝ"), KeySpec("হ", "ঞ"), KeySpec("গ", "ঘ"), KeySpec("ড়", "ঢ়")
+            KeySpec("ঙ", "ং", "ঁ", "ঃ"), KeySpec("য", "\u09CDয"), KeySpec("ড", "ঢ"),
+            KeySpec("প", "ফ"), KeySpec("ট", "ঠ"), KeySpec("চ", "ছ"),
+            KeySpec("জ", "ঝ"), KeySpec("হ", "ঞ"), KeySpec("গ", "ঘ"), KeySpec("ড়", "ঢ়")
         ),
         listOf(
-            KeySpec("ৃ", "ঋ"), KeySpec("ু", "ূ", "উ", "ঊ"), KeySpec("ি", "ী", "ই", "ঈ"), KeySpec("া", "অ", "আ", "ঁ"), KeySpec("্", "।"),
-            KeySpec("ব", "ভ"), KeySpec("ক", "খ"), KeySpec("ত", "থ"), KeySpec("দ", "ধ")
+            KeySpec("ৃ", "ঋ", "", "র্"), KeySpec("ু", "ূ", "উ", "ঊ"), KeySpec("ি", "ী", "ই", "ঈ"),
+            KeySpec("া", "অ", "আ"), KeySpec("্", "।"), KeySpec("ব", "ভ"),
+            KeySpec("ক", "খ"), KeySpec("ত", "থ", "", "ৎ"), KeySpec("দ", "ধ")
         ),
         listOf(
             KeySpec("\u09CDর", "\u09CDয", "ৗ", "ঔ"), KeySpec("ো", "ৌ", "ও", "ঔ"), KeySpec("ে", "ৈ", "এ", "ঐ"),
